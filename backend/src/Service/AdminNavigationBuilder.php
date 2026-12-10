@@ -16,76 +16,58 @@ class AdminNavigationBuilder
     public function navigation(): array
     {
         return [
-            [
-                'label' => 'Pilotage',
-                'items' => [
-                    $this->route('Tableau de bord', 'bi bi-speedometer2', 'app_admin_dashboard_index'),
-                    $this->route('Retour au site', 'bi bi-arrow-left', 'home'),
-                ],
-            ],
-            [
-                'label' => 'Contenu',
-                'items' => [
-                    $this->crud('Articles', 'bi bi-newspaper', 'articles'),
-                    $this->crud('Pages', 'bi bi-file-earmark-text', 'pages'),
-                    $this->crud('Chants', 'bi bi-music-note-beamed', 'chants'),
-                    $this->crud('Le groupe', 'bi bi-people', 'groupe'),
-                    $this->crud('Linktree', 'bi bi-link-45deg', 'linktree'),
-                ],
-            ],
-            [
-                'label' => 'Medias',
-                'items' => [
-                    $this->crud('Evenements', 'bi bi-calendar-event', 'evenements'),
-                    $this->crud('Galeries', 'bi bi-images', 'galeries'),
-                    $this->crud('Medias', 'bi bi-collection-play', 'medias'),
-                    $this->crud('Categories contenu', 'bi bi-tags', 'categories-contenu'),
-                ],
-            ],
-            [
-                'label' => 'Boutique',
-                'items' => [
-                    $this->crud('Merch', 'bi bi-bag', 'merch'),
-                    $this->crud('Dons', 'bi bi-heart', 'dons'),
-                    $this->crud('Gadgets', 'bi bi-stars', 'gadgets'),
-                    $this->crud('Stocks merch', 'bi bi-box-seam', 'stocks-merch'),
-                    $this->crud('Categories merch', 'bi bi-list-ul', 'categories-merch'),
-                    $this->route('Vente physique', 'bi bi-cash-coin', 'app_admin_merch_physical_sale_new'),
-                    $this->route('Import SumUp', 'bi bi-filetype-csv', 'app_admin_merch_sumup_import'),
-                    $this->crud('Commandes merch', 'bi bi-receipt', 'commandes-merch'),
-                ],
-            ],
-            [
-                'label' => 'Billetterie',
-                'items' => [
-                    $this->crud('Billets', 'bi bi-ticket-perforated', 'billets'),
-                    $this->crud('Categories buvette', 'bi bi-tags', 'buvette-categories'),
-                    $this->crud('Produits buvette', 'bi bi-cup-straw', 'buvette-produits'),
-                    $this->crud('Precommandes buvette', 'bi bi-cart-check', 'buvette-commandes'),
-                    $this->crud('Envois buvette 24h', 'bi bi-envelope-check', 'buvette-rapports'),
-                    $this->crud('Categories billets', 'bi bi-list-ul', 'categories-billetterie'),
-                    $this->crud('Commandes billets', 'bi bi-receipt', 'commandes-billets'),
-                    $this->crud('Pre-inscriptions', 'bi bi-card-checklist', 'preinscriptions-billetweb'),
-                ],
-            ],
-            [
-                'label' => 'Cartage',
-                'items' => [
-                    $this->crud('Cartages', 'bi bi-person-vcard', 'cartages'),
-                    $this->crud('QR codes', 'bi bi-qr-code', 'qr-cartage'),
-                ],
-            ],
-            [
-                'label' => 'Gestion',
-                'items' => [
-                    $this->crud('Utilisateurs', 'bi bi-people', 'utilisateurs'),
-                    $this->route($this->translator->trans('admin.navigation.mailing'), 'bi bi-envelope', 'app_admin_mailing'),
-                    $this->crud('Codes acces', 'bi bi-key', 'codes-acces'),
-                    $this->crud('Paiements SumUp', 'bi bi-credit-card', 'paiements'),
-                    $this->route('Paiements à régulariser', 'bi bi-exclamation-triangle', 'admin_payment_reviews'),
-                    $this->crud('Configuration site', 'bi bi-gear', 'configuration'),
-                ],
-            ],
+            ['label' => 'Pilotage', 'items' => [
+                $this->route('Tableau de bord', 'bi bi-speedometer2', 'app_admin_dashboard_index'),
+                $this->route('Retour au site', 'bi bi-arrow-left', 'home'),
+            ]],
+            ['label' => 'Table de vente', 'items' => [
+                $this->crud('Commandes', 'bi bi-receipt', 'commandes-merch'),
+                $this->crud('Articles', 'bi bi-bag', 'merch'),
+                $this->crud('Stocks', 'bi bi-box-seam', 'stocks-merch'),
+                $this->route('Vente physique', 'bi bi-cash-coin', 'app_admin_merch_physical_sale_new'),
+                $this->route('Import SumUp', 'bi bi-filetype-csv', 'app_admin_merch_sumup_import'),
+                $this->crud('Catégories', 'bi bi-list-ul', 'categories-merch'),
+                $this->crud('Historique des gadgets', 'bi bi-stars', 'gadgets'),
+            ]],
+            ['label' => 'Billetterie', 'items' => [
+                $this->crud('Matchs et billets', 'bi bi-ticket-perforated', 'billets'),
+                $this->crud('Commandes billets', 'bi bi-receipt', 'commandes-billets'),
+                $this->crud('Pré-inscriptions', 'bi bi-card-checklist', 'preinscriptions-billetweb'),
+                $this->crud('Catégories billets', 'bi bi-list-ul', 'categories-billetterie'),
+            ]],
+            ['label' => 'Buvette', 'items' => [
+                $this->route('Préparation et retrait', 'bi bi-cup-hot', 'admin_refreshment_fulfillment'),
+                $this->crud('Précommandes', 'bi bi-cart-check', 'buvette-commandes'),
+                $this->crud('Produits', 'bi bi-cup-straw', 'buvette-produits'),
+                $this->crud('Catégories', 'bi bi-tags', 'buvette-categories'),
+                $this->crud('Rapports et envois', 'bi bi-envelope-check', 'buvette-rapports'),
+            ]],
+            ['label' => 'Finances', 'items' => [
+                $this->route('Paiements à régulariser', 'bi bi-exclamation-triangle', 'admin_payment_reviews'),
+                $this->crud('Paiements SumUp', 'bi bi-credit-card', 'paiements'),
+                $this->crud('Dons', 'bi bi-heart', 'dons'),
+            ]],
+            ['label' => 'Membres et adhésions', 'items' => [
+                $this->crud('Utilisateurs', 'bi bi-people', 'utilisateurs'),
+                $this->crud('Cartages', 'bi bi-person-vcard', 'cartages'),
+                $this->crud('QR codes', 'bi bi-qr-code', 'qr-cartage'),
+                $this->crud('Codes d’accès', 'bi bi-key', 'codes-acces'),
+                $this->route($this->translator->trans('admin.navigation.mailing'), 'bi bi-envelope', 'app_admin_mailing'),
+            ]],
+            ['label' => 'Communication et contenu', 'items' => [
+                $this->crud('Actualités', 'bi bi-newspaper', 'articles'),
+                $this->crud('Événements', 'bi bi-calendar-event', 'evenements'),
+                $this->crud('Galeries', 'bi bi-images', 'galeries'),
+                $this->crud('Médias', 'bi bi-collection-play', 'medias'),
+                $this->crud('Pages', 'bi bi-file-earmark-text', 'pages'),
+                $this->crud('Chants', 'bi bi-music-note-beamed', 'chants'),
+                $this->crud('Le groupe', 'bi bi-people', 'groupe'),
+                $this->crud('Linktree', 'bi bi-link-45deg', 'linktree'),
+                $this->crud('Catégories contenu', 'bi bi-tags', 'categories-contenu'),
+            ]],
+            ['label' => 'Configuration', 'items' => [
+                $this->crud('Configuration site', 'bi bi-gear', 'configuration'),
+            ]],
         ];
     }
 

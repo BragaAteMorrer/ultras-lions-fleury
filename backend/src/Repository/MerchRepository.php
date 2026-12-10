@@ -22,6 +22,17 @@ class MerchRepository extends ServiceEntityRepository
      */
     public function findVisibleForUser(?MerchCategory $category, bool $isMember): array
     {
+        return $this->findForAudience($category, $isMember, false);
+    }
+
+    /** @return Merch[] */
+    public function findCatalogForUser(?MerchCategory $category, bool $isMember): array
+    {
+        return $this->findForAudience($category, $isMember, true);
+    }
+
+    private function findForAudience(?MerchCategory $category, bool $isMember, bool $showcase): array
+    {
         $qb = $this->createQueryBuilder('m')
             ->leftJoin('m.image', 'img')
             ->leftJoin('m.category', 'cat')
@@ -34,9 +45,9 @@ class MerchRepository extends ServiceEntityRepository
         }
 
         if (!$isMember) {
-            $qb->andWhere('m.audience = :audiencePublic')
+            $qb->andWhere('m.audience IN (:audiences)')
                 ->andWhere('(m.publicUntil IS NULL OR m.publicUntil >= :now)')
-                ->setParameter('audiencePublic', 'public')
+                ->setParameter('audiences', $showcase ? ['public', 'members'] : ['public'])
                 ->setParameter('now', new \DateTimeImmutable());
         }
 

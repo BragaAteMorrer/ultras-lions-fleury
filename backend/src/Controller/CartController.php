@@ -61,6 +61,11 @@ class CartController extends AbstractController
                 if (!$product) {
                     continue;
                 }
+                if (!$product->canPurchase($isMember)) {
+                    $cartService->removeMerch($session, (string) $key);
+                    $this->addFlash('warning', 'Un article réservé aux membres a été retiré de ton panier.');
+                    continue;
+                }
                 $unitPrice = $product->getPriceForUser($isMember);
                 $lineTotal = $unitPrice * (int) $row['quantity'];
                 $merchTotal += $lineTotal;
@@ -221,6 +226,10 @@ class CartController extends AbstractController
             $product = $merchById[$row['id']] ?? null;
             if (!$product) {
                 continue;
+            }
+            if (!$product->canPurchase($isMember)) {
+                $this->addFlash('warning', 'Un article de ton panier est réservé aux membres.');
+                return $this->redirectToRoute('cart_index');
             }
             $qty = (int) $row['quantity'];
             $size = (string) $row['size'];
@@ -436,6 +445,10 @@ class CartController extends AbstractController
             $product = $merchById[$row['id']] ?? null;
             if (!$product) {
                 continue;
+            }
+            if (!$product->canPurchase($isMember)) {
+                $this->addFlash('warning', 'Un article de ton panier est réservé aux membres.');
+                return $this->redirectToRoute('cart_index');
             }
             $qty = (int) $row['quantity'];
             $size = (string) $row['size'];

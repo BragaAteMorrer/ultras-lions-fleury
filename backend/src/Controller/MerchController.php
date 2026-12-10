@@ -43,10 +43,10 @@ class MerchController extends AbstractController
         }
 
         $isMember = $this->getUser() !== null;
-        $items = $merchRepository->findVisibleForUser($selectedCategory, $isMember);
+        $items = $merchRepository->findCatalogForUser($selectedCategory, $isMember);
         $prices = [];
         foreach ($items as $item) {
-            $prices[$item->getId()] = $item->getPriceForUser($isMember);
+            $prices[$item->getId()] = $item->getPriceForUser($isMember || $item->getAudience() === 'members');
         }
 
         return $this->render('merch/list.html.twig', [
@@ -67,13 +67,14 @@ class MerchController extends AbstractController
         $preferredSize = $sizingService->getPreferredSizeForUser($item, $user);
 
         $isMember = $this->getUser() !== null;
-        if (!$item->isVisibleForUser($isMember)) {
+        if (!$item->isCatalogVisibleForUser($isMember)) {
             throw $this->createNotFoundException();
         }
 
         return $this->render('merch/show.html.twig', [
             'item' => $item,
-            'price' => $item->getPriceForUser($isMember),
+            'price' => $item->getPriceForUser($isMember || $item->getAudience() === 'members'),
+            'canPurchase' => $item->canPurchase($isMember),
             'isMember' => $isMember,
             'sizeChoices' => $sizeChoices,
             'preferredSize' => $preferredSize,
@@ -81,106 +82,15 @@ class MerchController extends AbstractController
     }
 
     #[Route('/{id<\\d+>}/acheter', name: 'merch_buy')]
-    public function buy(
-        Request $request,
-        Merch $item,
-        MailService $mailService,
-        MerchSizingService $sizingService,
-        EntityManagerInterface $em
-    ): Response {
-        $isMember = $this->getUser() !== null;
-        if (!$item->isVisibleForUser($isMember)) {
-            throw $this->createNotFoundException();
+    public function buy(Request $request, Merch $item): Response
+    {
+        if (!$item->canPurchase($this->getUser() !== null)) {
+            throw $this->createAccessDeniedException('Article réservé aux membres connectés.');
         }
 
-        $user = $this->getUser() instanceof User ? $this->getUser() : null;
-        $sizeChoices = $sizingService->getSizeChoicesForMerch($item);
-        $preferredSize = $sizingService->getPreferredSizeForUser($item, $user);
-        $stockConfigured = $item->getStocks()->count() > 0;
-
-        if ($preferredSize !== null && !in_array($preferredSize, array_values($sizeChoices), true)) {
-            $preferredSize = null;
-        }
-
-        $form = $this->createForm(MerchPurchaseType::class, null, [
-            'require_email' => $user === null,
-            'sizes' => $sizeChoices,
-            'preferred_size' => $preferredSize,
-        ]);
-        $form->handleRequest($request);
-
-        if ($form->isSubmitted() && $form->isValid()) {
-            $data = (array) $form->getData();
-            $quantity = (int) ($data['quantity'] ?? 1);
-            $note = (string) ($data['note'] ?? '');
-            $size = (string) ($data['size'] ?? 'TU');
-
-            $allowedSizes = array_values($sizeChoices);
-            if ($sizeChoices && !in_array($size, $allowedSizes, true)) {
-                $form->addError(new \Symfony\Component\Form\FormError('Taille invalide.'));
-            } else {
-                $stock = $item->getStockForSize($size);
-                $available = $stock?->getQuantity() ?? 0;
-
-                if ($stock === null) {
-                    $form->addError(new \Symfony\Component\Form\FormError('Stock non configure pour cette taille.'));
-                } elseif ($available <= 0) {
-                    $form->addError(new \Symfony\Component\Form\FormError('Rupture de stock pour cette taille.'));
-                } elseif ($quantity > $available) {
-                    $form->addError(new \Symfony\Component\Form\FormError(sprintf('Stock insuffisant (disponible: %d).', $available)));
-                } else {
-                    $to = $user?->getUserIdentifier() ?: (string) ($data['email'] ?? '');
-
-                    $unitPrice = $item->getPriceForUser($user !== null);
-                    $totalPrice = round($unitPrice * $quantity, 2);
-
-                    $orderNumber = strtoupper(bin2hex(random_bytes(4)));
-
-                    $stock->setQuantity($available - $quantity);
-                    $em->persist($stock);
-                    $em->flush();
-
-                    try {
-                        $mailService->send(
-                            to: $to,
-                            subject: sprintf('Recapitulatif de ta commande %s', $orderNumber),
-                            template: 'email/merch_order_recap.html.twig',
-                            context: [
-                                'user' => $user,
-                                'order' => [
-                                    'number' => $orderNumber,
-                                    'orderedAt' => new \DateTimeImmutable(),
-                                    'note' => $note,
-                                    'lines' => [[
-                                        'title' => (string) $item->getTitle(),
-                                        'size' => $size,
-                                        'quantity' => $quantity,
-                                        'unitPrice' => $unitPrice,
-                                        'totalPrice' => $totalPrice,
-                                    ]],
-                                    'total' => $totalPrice,
-                                ],
-                            ]
-                        );
-
-                        $this->addFlash('success', 'Ta commande a bien ete prise en compte. Un email recaptitulatif vient de t\'etre envoye.');
-                    } catch (\Throwable) {
-                        $this->addFlash('warning', 'Commande enregistree, mais l\'envoi de l\'email a echoue. Reessaie plus tard.');
-                    }
-
-                    return $this->redirectToRoute('merch_show', ['id' => $item->getId()]);
-                }
-            }
-        }
-
-        return $this->render('merch/buy.html.twig', [
-            'item' => $item,
-            'price' => $item->getPriceForUser($isMember),
-            'isMember' => $isMember,
-            'form' => $form->createView(),
-            'sizeChoices' => $sizeChoices,
-            'stockConfigured' => $stockConfigured,
-        ]);
+        // Old links remain valid, but all purchases go through the unified cart.
+        // Never decrement stock or send an order recap from this legacy endpoint.
+        return $this->redirectToRoute('merch_show', ['id' => $item->getId()], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/panier', name: 'merch_cart')]
@@ -197,8 +107,8 @@ class MerchController extends AbstractController
         CartService $cartService
     ): Response {
         $isMember = $this->getUser() !== null;
-        if (!$item->isVisibleForUser($isMember)) {
-            throw $this->createNotFoundException();
+        if (!$item->canPurchase($isMember)) {
+            throw $this->createAccessDeniedException('Article réservé aux membres connectés.');
         }
 
         $size = (string) $request->request->get('size', 'TU');
@@ -254,6 +164,10 @@ class MerchController extends AbstractController
             $product = $byId[$row['id']] ?? null;
             if (!$product) {
                 continue;
+            }
+            if (!$product->canPurchase($this->getUser() !== null)) {
+                $this->addFlash('warning', 'Un article de ton panier est réservé aux membres.');
+                return $this->redirectToRoute('cart_index');
             }
             $qty = (int) $row['quantity'];
             $size = (string) $row['size'];
@@ -372,6 +286,9 @@ class MerchController extends AbstractController
             $product = $byId[$row['id']] ?? null;
             if (!$product) {
                 continue;
+            }
+            if (!$product->canPurchase($this->getUser() !== null)) {
+                return new JsonResponse(['error' => 'members_only', 'message' => 'Article réservé aux membres.'], 403);
             }
             $qty = (int) $row['quantity'];
             $size = (string) $row['size'];

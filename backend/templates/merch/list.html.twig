@@ -82,6 +82,14 @@
             </aside>
 
             <div class="merch-grid-wrap">
+                {% if not isMember %}
+                    <div class="alert alert-dark border-danger mb-4">
+                        <strong><i class="bi bi-lock" aria-hidden="true"></i> Du matériel exclusif pour les membres</strong>
+                        <p class="mb-2">Découvre toute la collection. Les articles réservés sont visibles, mais leur achat nécessite un compte membre.</p>
+                        <a class="btn btn-danger btn-sm" href="{{ path('app_login') }}">Se connecter</a>
+                        <a class="btn btn-outline-light btn-sm" href="{{ path('invitation_check') }}">Rejoindre le groupe</a>
+                    </div>
+                {% endif %}
                 <div class="merch-grid-head">
                     <h2 class="section-title">{{ 'merch_list.html.nos_produits'|trans }}</h2>
                     <p class="merch-grid-copy">{{ 'merch_list.html.textiles_accessoires_stickers_supports_du_groupe'|trans }}</p>
@@ -91,16 +99,18 @@
                     {% for product in items %}
                         {% set cover = product.image ?: (product.media|first) %}
                         {% set stockValue = product.totalStock|default(0) %}
+                        {% set locked = not product.canPurchase(isMember) %}
                         <div class="col-md-6 col-xl-4">
                             <a href="{{ path('merch_show', { id: product.id }) }}" class="card merch-product-card h-100">
                                 <div class="merch-product-media">
                                     {% if cover %}
-                                        <img src="{{ asset('uploads/media/' ~ cover.path) }}" class="merch-product-image" alt="{{ product.title }}">
+                                        <img src="{{ asset('uploads/media/' ~ cover.path) }}" class="merch-product-image" loading="lazy" decoding="async" alt="{{ product.title }}">
                                     {% else %}
                                         <img src="/placeholder.jpg" class="merch-product-image" alt="{{ product.title }}">
                                     {% endif %}
 
                                     <div class="merch-product-badges">
+                                        {% if product.audience == 'members' %}<span class="merch-product-badge bg-danger text-white"><i class="bi bi-lock" aria-hidden="true"></i> Exclusivité membres</span>{% endif %}
                                         {% if product.category %}
                                             <span class="merch-product-badge">{{ product.category.name }}</span>
                                         {% endif %}
@@ -124,8 +134,8 @@
                                     {% endif %}
 
                                     <div class="merch-product-footer">
-                                        <p class="card-price merch-product-price">{{ prices[product.id]|default(product.price)|number_format(2, ',', ' ') }} €</p>
-                                        <span class="merch-product-cta">{{ 'merch_list.html.choisir'|trans }}</span>
+                                        <p class="card-price merch-product-price">{{ prices[product.id]|default(product.price)|number_format(2, ',', ' ') }} €{% if locked %}<small class="d-block">Prix membre</small>{% endif %}</p>
+                                        <span class="merch-product-cta">{{ locked ? 'Découvrir' : ('merch_list.html.choisir'|trans) }}</span>
                                     </div>
                                 </div>
                             </a>
