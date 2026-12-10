@@ -52,3 +52,20 @@ bash deployment/run-business-cron.sh touch "$root/worker-ran"
 test ! -e "$root/worker-ran"
 rmdir "$root/work.lock"
 echo 'Opt-in, worker coordination, code-only activation and migration guard passed'
+
+# One scheduler slot: staging by default; jobs only after explicit business opt-in.
+rm "$root/auto-enabled"
+printf '#!/usr/bin/env bash\nprintf "stage\\n" >> "$LWS_DEPLOY_ROOT/dispatch-calls"\n' > "$root/stage-release.sh"
+printf '#!/usr/bin/env bash\nprintf "auto\\n" >> "$LWS_DEPLOY_ROOT/dispatch-calls"\n' > "$root/auto-deploy.sh"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$3" >> "$LWS_DEPLOY_ROOT/dispatch-calls"\n' > "$root/run-business-cron.sh"
+bash deployment/cron-dispatcher.sh
+test "$(cat "$root/dispatch-calls")" = stage
+echo enabled > "$root/auto-enabled"
+echo enabled > "$root/business-enabled"
+bash deployment/cron-dispatcher.sh
+test "$(cat "$root/dispatch-calls")" = "$(printf 'stage\nauto\napp:checkout-emails:send\napp:buvette:send-reports')"
+mkdir "$root/dispatcher.lock"
+bash deployment/cron-dispatcher.sh
+rmdir "$root/dispatcher.lock"
+test "$(cat "$root/dispatch-calls")" = "$(printf 'stage\nauto\napp:checkout-emails:send\napp:buvette:send-reports')"
+echo 'Single cron dispatcher passed'
