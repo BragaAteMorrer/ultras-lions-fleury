@@ -69,4 +69,16 @@ test ! -e "$live/src/new.php"
 test "$(cat "$LWS_DEPLOY_ROOT/active-sha")" = legacy
 test ! -e "$live/public/maintenance.on"
 test ! -e "$LWS_DEPLOY_ROOT/activation.lock"
-echo 'Activation and code rollback fixture passed'
+# A different candidate with an unknown pending migration must be rejected.
+unexpected=cccccccccccccccccccccccccccccccccccccccc
+cp -a "$LWS_DEPLOY_ROOT/releases/$sha" "$LWS_DEPLOY_ROOT/releases/$unexpected"
+printf '%s\n' "$unexpected" > "$LWS_DEPLOY_ROOT/releases/$unexpected/REVISION"
+printf '%s\n' "$unexpected" > "$LWS_DEPLOY_ROOT/staged-sha"
+rm "$LWS_DEPLOY_ROOT/fail-schema"
+touch "$LWS_DEPLOY_ROOT/pending"
+if bash deployment/activate-release.sh apply "$unexpected" --confirm-restore-tested --allow-reviewed-buvette-migration; then echo 'Unexpected migration accepted' >&2; exit 1; fi
+test -f "$live/src/old.php"
+test ! -e "$live/src/new.php"
+test ! -e "$live/public/maintenance.on"
+test ! -e "$LWS_DEPLOY_ROOT/activation.lock"
+echo 'Activation, migration guard and code rollback fixture passed'
