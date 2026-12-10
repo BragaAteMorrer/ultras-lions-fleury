@@ -21,14 +21,24 @@ final class RefreshmentFulfillmentController extends AbstractController
     {
         $matchId = max(0, $request->query->getInt('match'));
         $matches = $em->getRepository(Ticket::class)->findBy([], ['matchDate' => 'DESC'], 50);
-        $criteria = ['status' => 'confirmed'];
+        $qb = $em->createQueryBuilder()
+            ->select('o', 'checkout', 'product', 'ticket')
+            ->addSelect('CASE WHEN o.collectedAt IS NULL THEN 0 ELSE 1 END AS HIDDEN collectedPriority')
+            ->from(RefreshmentOrder::class, 'o')
+            ->innerJoin('o.paymentCheckout', 'checkout')
+            ->innerJoin('o.product', 'product')
+            ->innerJoin('o.ticket', 'ticket')
+            ->andWhere('o.status = :confirmed AND checkout.status = :paid')
+            ->setParameter('confirmed', 'confirmed')->setParameter('paid', 'paid')
+            ->orderBy('collectedPriority', 'ASC')->addOrderBy('o.createdAt', 'ASC')
+            ->addOrderBy('o.id', 'ASC')->setMaxResults(500);
         if ($matchId > 0) {
-            $match = $em->getRepository(Ticket::class)->find($matchId);
-            if (!$match) { throw $this->createNotFoundException('Match introuvable.'); }
-            $criteria['ticket'] = $match;
+            if (!$em->getRepository(Ticket::class)->find($matchId)) {
+                throw $this->createNotFoundException('Match introuvable.');
+            }
+            $qb->andWhere('ticket.id = :match')->setParameter('match', $matchId);
         }
-        $orders = $em->getRepository(RefreshmentOrder::class)
-            ->findBy($criteria, ['createdAt' => 'ASC'], 500);
+        $orders = $qb->getQuery()->getResult();
         $summary = [];
         foreach ($orders as $order) {
             $match = $order->getTicket();
@@ -52,6 +62,7 @@ final class RefreshmentFulfillmentController extends AbstractController
             $groups[$groupKey] ??= [
                 'reference' => $order->getPaymentCheckout()?->getCheckoutReference() ?: '#'.$order->getId(),
                 'email' => $order->getCustomerEmail(),
+                'name' => trim((string) $order->getPaymentCheckout()?->getCustomerFirstName().' '.(string) $order->getPaymentCheckout()?->getCustomerLastName()),
                 'match' => $order->getTicket()?->getMatchLabel() ?? 'Match inconnu',
                 'lines' => [],
             ];
@@ -72,6 +83,9 @@ final class RefreshmentFulfillmentController extends AbstractController
             $em->wrapInTransaction(function () use ($em, $id, $action): void {
                 $order = $em->find(RefreshmentOrder::class, $id, LockMode::PESSIMISTIC_WRITE);
                 if (!$order) { throw $this->createNotFoundException('Commande introuvable.'); }
+                if ($order->getPaymentCheckout()?->getStatus() !== 'paid') {
+                    throw new \LogicException('Paiement non confirmé.');
+                }
                 if ($action === 'prepare') { $order->markPrepared(); }
                 else { $order->markCollected(); }
                 $em->flush();
@@ -80,6 +94,6 @@ final class RefreshmentFulfillmentController extends AbstractController
         } catch (\LogicException $e) {
             $this->addFlash('danger', 'Transition impossible : vérifier le paiement et l’état de la commande.');
         }
-        return $this->redirectToRoute('admin_refreshment_fulfillment');
+        return $this->redirectToRoute('admin_refreshment_fulfillment', ['match' => max(0, $request->request->getInt('match'))]);
     }
 }
