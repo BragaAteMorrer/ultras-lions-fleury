@@ -6,14 +6,13 @@ export LWS_DEPLOY_ROOT="$tmp/root" LWS_LIVE_ROOT="$tmp/live" LWS_BACKUP_ROOT="$t
 root="$LWS_DEPLOY_ROOT"
 live="$LWS_LIVE_ROOT"
 mkdir -p "$root" "$live/backend/migrations" "$LWS_BACKUP_ROOT"
-git init -q "$live"
+git init -q -b main "$live"
 git -C "$live" -c user.name=test -c user.email=test@example.test commit --allow-empty -qm old
 active=$(git -C "$live" rev-parse HEAD)
 git -C "$live" -c user.name=test -c user.email=test@example.test commit --allow-empty -qm new
 sha=$(git -C "$live" rev-parse HEAD)
 # Rewrite only this public fetch URL into a disposable local repository.
 git -C "$live" config url."$live".insteadOf https://github.com/BragaAteMorrer/ultras-lions-fleury.git
-git -C "$live" branch main "$sha" 2>/dev/null || git -C "$live" branch -f main "$sha"
 for rev in "$active" "$sha"; do mkdir -p "$root/releases/$rev/backend/migrations"; echo fixture > "$root/releases/$rev/backend/migrations/Version1.php"; done
 cp "$root/releases/$active/backend/migrations/Version1.php" "$live/backend/migrations/"
 echo "$active" > "$root/active-sha"
@@ -39,7 +38,6 @@ bash deployment/auto-deploy.sh
 test "$(cat "$root/calls")" = "$sha"
 git -C "$live" -c user.name=test -c user.email=test@example.test commit --allow-empty -qm migration
 next=$(git -C "$live" rev-parse HEAD)
-git -C "$live" branch -f main "$next" 2>/dev/null || true
 mkdir -p "$root/releases/$next/backend/migrations"
 echo changed > "$root/releases/$next/backend/migrations/Version1.php"
 echo "$next" > "$root/staged-sha"
