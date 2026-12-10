@@ -44,12 +44,12 @@ sync_dir() {
     [[ "$p" == config ]] && args+=(--exclude='/secrets/')
     [[ "$p" == migrations ]] && args+=(--exclude='/Version20261014155937.php' --include='/*.php' --exclude='*')
     if [[ "$phase" == deploy ]]; then args+=(--chmod=go+rX,go-w); fi
-    mkdir -p "$to/$p"
+    mkdir -p "$to/$p" || return 1
     if [[ -d "$from/$p" ]]; then rsync "${args[@]}" "$from/$p/" "$to/$p/"; else
         local empty
-        empty=$(mktemp -d "$root/activation.lock/empty.XXXXXX")
-        rsync "${args[@]}" "$empty/" "$to/$p/"
-        rmdir "$empty"
+        empty=$(mktemp -d "$root/activation.lock/empty.XXXXXX") || return 1
+        if ! rsync "${args[@]}" "$empty/" "$to/$p/"; then rmdir "$empty"; return 1; fi
+        rmdir "$empty" || return 1
     fi
 }
 copy_code() {
@@ -64,12 +64,12 @@ warm() { console cache:clear --no-warmup && console cache:warmup && console abou
 enter_maintenance() {
     (set -o noclobber; : > "$flag") || return 1
     owned_flag=1
-    chmod 644 "$flag"
+    chmod 644 "$flag" || return 1
     [[ "$(status)" == 503 ]] || { echo 'Maintenance HTTP 503 not confirmed' >&2; return 1; }
 }
-leave_maintenance() { rm -f "$flag"; owned_flag=0; }
+leave_maintenance() { rm -f "$flag" || return 1; owned_flag=0; }
 record_active() {
-    printf '%s\n' "$1" > "$root/active-sha.tmp"
+    printf '%s\n' "$1" > "$root/active-sha.tmp" || return 1
     mv "$root/active-sha.tmp" "$root/active-sha"
 }
 restore_code() {
@@ -86,8 +86,8 @@ cleanup() {
             echo 'Activation failed; restoring previous code (no SQL down migration).' >&2
             if [[ "$owned_flag" == 0 ]]; then enter_maintenance || { echo 'Cannot reenter maintenance; manual intervention required.' >&2; exit 1; }; fi
             if restore_code; then
-                leave_maintenance
-                if [[ "$(status)" != 200 ]]; then enter_maintenance; echo 'Rollback HTTP check failed; maintenance retained.' >&2; fi
+                if ! leave_maintenance; then echo 'Cannot leave maintenance after rollback.' >&2;
+                elif [[ "$(status)" != 200 ]]; then enter_maintenance; echo 'Rollback HTTP check failed; maintenance retained.' >&2; fi
             else
                 echo 'Code rollback failed; maintenance retained.' >&2
             fi
