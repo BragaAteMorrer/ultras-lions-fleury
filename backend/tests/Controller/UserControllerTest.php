@@ -4,124 +4,87 @@ namespace App\Tests\Controller;
 
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\EntityRepository;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class UserControllerTest extends WebTestCase
 {
     private KernelBrowser $client;
-    private EntityManagerInterface $manager;
-    private EntityRepository $repository;
-    private string $path = '/user';
-
+    private string $adminEmail;
+    private function em(): EntityManagerInterface { return static::getContainer()->get(EntityManagerInterface::class); }
+    private function user(array $roles = ['ROLE_USER']): User
+    {
+        $user = (new User())->setEmail('crud-'.bin2hex(random_bytes(6)).'@example.test')->setRoles($roles)->setVerified(true);
+        $user->setPassword(static::getContainer()->get(UserPasswordHasherInterface::class)->hashPassword($user, 'OriginalP@ss1'));
+        $this->em()->persist($user);
+        $this->em()->flush();
+        return $user;
+    }
     protected function setUp(): void
     {
         $this->client = static::createClient();
-        $this->manager = static::getContainer()->get('doctrine')->getManager();
-        $this->repository = $this->manager->getRepository(User::class);
-
-        foreach ($this->repository->findAll() as $object) {
-            $this->manager->remove($object);
-        }
-
-        $this->manager->flush();
+        $admin = $this->user(['ROLE_ADMIN']);
+        $this->adminEmail = $admin->getEmail();
+        $this->client->loginUser($admin);
     }
-
     public function testIndex(): void
     {
-        $this->client->followRedirects();
-        $crawler = $this->client->request('GET', $this->path);
-
-        self::assertResponseStatusCodeSame(200);
-        self::assertPageTitleContains('User index');
-
-        // Use the $crawler to perform additional assertions e.g.
-        // self::assertSame('Some text on the page', $crawler->filter('.p')->first());
+        $this->client->request('GET', '/user');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('table', $this->adminEmail);
     }
-
     public function testNew(): void
     {
-        $this->client->request('GET', sprintf('%s/new', $this->path));
-
-        self::assertResponseStatusCodeSame(200);
-
-        $this->client->submitForm('Save', [
-            'user[email]' => 'test@test.com',
-            'user[roles]' => ['ROLE_USER'],
-            'user[password]' => 'Testing',
-            'user[verified]' => true,
-        ]);
-
-        self::assertResponseRedirects($this->path);
-
-        self::assertSame(1, $this->repository->count([]));
+        $email = 'new-'.bin2hex(random_bytes(6)).'@example.test';
+        $this->client->request('GET', '/user/new');
+        self::assertResponseIsSuccessful();
+        $this->client->submitForm('Save', ['user[email]'=>$email, 'user[roles]'=>['ROLE_USER'], 'user[plainPassword]'=>'TestingP@ss1', 'user[verified]'=>true]);
+        self::assertResponseRedirects('/user');
+        $user = $this->em()->getRepository(User::class)->findOneBy(['email'=>$email]);
+        self::assertInstanceOf(User::class, $user);
+        self::assertTrue(static::getContainer()->get(UserPasswordHasherInterface::class)->isPasswordValid($user, 'TestingP@ss1'));
+        self::assertNotSame('TestingP@ss1', $user->getPassword());
     }
-
     public function testShow(): void
     {
-        $fixture = new User();
-        $fixture->setEmail('test@test.com');
-        $fixture->setRoles(['ROLE_USER', 'ROLE_ADMIN']);
-        $fixture->setPassword('testing');
-        $fixture->setVerified(true);
-
-        $this->manager->persist($fixture);
-        $this->manager->flush();
-
-        $this->client->request('GET', sprintf('%s/%s', $this->path, $fixture->getId()));
-
-        self::assertResponseStatusCodeSame(200);
-        self::assertPageTitleContains('User');
-
-        // Use assertions to check that the properties are properly displayed.
+        $fixture = $this->user();
+        $this->client->request('GET', '/user/'.$fixture->getId());
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('table', $fixture->getEmail());
     }
-
     public function testEdit(): void
     {
-        $fixture = new User();
-        $fixture->setEmail('test@test.com');
-        $fixture->setRoles(['ROLE_USER', 'ROLE_ADMIN']);
-        $fixture->setPassword('testing');
-        $fixture->setVerified(true);
-
-        $this->manager->persist($fixture);
-        $this->manager->flush();
-
-        $this->client->request('GET', sprintf('%s/%s/edit', $this->path, $fixture->getId()));
-
-        $this->client->submitForm('Update', [
-            'user[email]' => 'test+1@test.com',
-            'user[roles]' => ['ROLE_USER', 'ROLE_ADMIN'],
-            'user[password]' => 'Something New',
-            'user[verified]' => true,
-        ]);
-
+        $fixture = $this->user();
+        $id = $fixture->getId();
+        $email = 'edited-'.bin2hex(random_bytes(6)).'@example.test';
+        $this->client->request('GET', '/user/'.$id.'/edit');
+        self::assertResponseIsSuccessful();
+        $this->client->submitForm('Update', ['user[email]'=>$email, 'user[roles]'=>['ROLE_USER'], 'user[plainPassword]'=>'ChangedP@ss1', 'user[verified]'=>true]);
         self::assertResponseRedirects('/user');
-
-        $fixture = $this->repository->findAll();
-
-        self::assertSame('test+1@test.com', $fixture[0]->getEmail());
-        self::assertSame(['ROLE_USER', 'ROLE_ADMIN'], $fixture[0]->getRoles());
-        self::assertSame('Something New', $fixture[0]->getPassword());
-        self::assertSame(true, $fixture[0]->isVerified());
+        $this->em()->clear();
+        $updated = $this->em()->find(User::class, $id);
+        self::assertSame($email, $updated->getEmail());
+        self::assertTrue($updated->isVerified());
+        self::assertTrue(static::getContainer()->get(UserPasswordHasherInterface::class)->isPasswordValid($updated, 'ChangedP@ss1'));
+        self::assertNotSame('ChangedP@ss1', $updated->getPassword());
     }
-
     public function testRemove(): void
     {
-        $fixture = new User();
-        $fixture->setEmail('test+1@test.com');
-        $fixture->setRoles(['ROLE_USER', 'ROLE_ADMIN']);
-        $fixture->setPassword('Value');
-        $fixture->setVerified(true);
-
-        $this->manager->persist($fixture);
-        $this->manager->flush();
-
-        $this->client->request('GET', sprintf('%s/%s', $this->path, $fixture->getId()));
-        $this->client->submitForm('Delete');
-
+        $fixture = $this->user();
+        $id = $fixture->getId();
+        $crawler = $this->client->request('GET', '/user/'.$id);
+        self::assertResponseIsSuccessful();
+        $form = $crawler->filter('form[action="/user/'.$id.'"]')->form();
+        $this->client->submit($form);
         self::assertResponseRedirects('/user');
-        self::assertSame(0, $this->repository->count([]));
+        $this->em()->clear();
+        self::assertNull($this->em()->find(User::class, $id));
+    }
+    public function testNonAdminCannotAccessUserManagement(): void
+    {
+        $this->client->loginUser($this->user());
+        $this->client->request('GET', '/user');
+        self::assertResponseStatusCodeSame(403);
     }
 }

@@ -12,7 +12,7 @@
 
 <h2>Détail des commandes payées pour la remise au stade</h2>
 <p>Chaque référence correspond à un paiement confirmé sur le site Ultras Lions. La préparation et la remise sont assurées par le club.</p>
-{% for order in customerOrders %}
+{% for order in customerOrders|default([]) %}
 <h3>Référence : {{ order.reference }}</h3>
 <p>Nom : {{ order.name ?: 'Non renseigné' }}</p>
 <ul>{% for line in order.lines %}<li>{{ line.product }} — {{ line.quantity }}</li>{% endfor %}</ul>

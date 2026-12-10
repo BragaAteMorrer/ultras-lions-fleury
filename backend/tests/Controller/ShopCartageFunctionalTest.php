@@ -9,9 +9,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * @group shop_cartage
  * Runs against an isolated test database; never point DATABASE_URL at production.
  */
+#[\PHPUnit\Framework\Attributes\Group('shop_cartage')]
 final class ShopCartageFunctionalTest extends WebTestCase
 {
     private function checkout(?User $owner = null): PaymentCheckout

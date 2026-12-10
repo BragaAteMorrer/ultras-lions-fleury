@@ -1,0 +1,147 @@
+name: Build approved LWS release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'deployment/**'
+      - '.github/workflows/production-release.yml'
+permissions:
+  contents: read
+concurrency:
+  group: lws-production-release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  staging-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+      - run: bash -n deployment/stage-release.sh && bash -n deployment/test-stage-release.sh
+      - run: bash deployment/test-stage-release.sh
+  verify:
+    needs: staging-test
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root-test
+          MARIADB_DATABASE: ultras_functional_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: test
+      APP_SECRET: isolated-ci-only
+      DATABASE_URL: mysql://root:root-test@127.0.0.1:3306/ultras_functional?serverVersion=mariadb-10.11.0&charset=utf8mb4
+      MAILER_DSN: "null://null"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, intl, mbstring, gd, dom, zip
+          coverage: none
+      - run: composer validate --no-check-publish
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - run: composer audit --no-dev
+      - run: find src tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php bin/console doctrine:schema:create --env=test --no-interaction
+      - run: vendor/bin/phpunit -c phpunit.dist.xml --colors=never
+      - name: Validate migrations independently
+        env:
+          DATABASE_URL: mysql://root:root-test@127.0.0.1:3306/ultras_migrations?serverVersion=mariadb-10.11.0&charset=utf8mb4
+        run: |
+          php bin/console doctrine:database:create --env=test --no-interaction
+          php bin/console doctrine:migrations:migrate --env=test --no-interaction
+  package:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, intl, mbstring, gd, dom, zip
+          coverage: none
+      - name: Install locked production dependencies
+        working-directory: backend
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --no-progress --no-scripts
+          composer check-platform-reqs --no-dev
+          composer audit --no-dev
+      - name: Build production assets without live credentials
+        working-directory: backend
+        env:
+          APP_ENV: prod
+          APP_DEBUG: '0'
+          APP_SECRET: ci-assets-only
+          DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/ci_assets?serverVersion=mariadb-10.11.0
+          MAILER_DSN: "null://null"
+          MAILER_FROM: "ci@example.test"
+          DEFAULT_URI: "https://example.test"
+          SUMUP_API_KEY: ""
+          SUMUP_MERCHANT_CODE: ""
+        run: |
+          php bin/console importmap:install --env=prod --no-interaction
+          php bin/console assets:install public --env=prod --no-interaction
+          php bin/console asset-map:compile --env=prod --no-interaction
+      - name: Package explicit application paths only
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          mapfile -d '' -t migrations < <(git ls-files -z -- 'backend/migrations/*.php')
+          test "${#migrations[@]}" -gt 0
+          git archive "$GITHUB_SHA" backend/assets backend/bin backend/config "${migrations[@]}" backend/public/index.php backend/public/.htaccess backend/src backend/templates backend/translations backend/composer.json backend/composer.lock backend/importmap.php backend/symfony.lock | tar -xf - -C release
+          cp -a backend/vendor release/backend/vendor
+          cp -a backend/public/assets release/backend/public/assets
+          if [ -d backend/public/bundles ]; then cp -a backend/public/bundles release/backend/public/bundles; fi
+          if [ -d backend/assets/vendor ]; then cp -a backend/assets/vendor release/backend/assets/vendor; fi
+          if find release -type l -print -quit | grep -q .; then echo "Unexpected symlinks"; exit 1; fi
+          if find release/backend -type f \( -name '.env*' -o -name '*.sql' -o -name '*.sql.gz' -o -name '*.dump' -o -name 'prod.decrypt.private.php' \) -not -path '*/vendor/*' -print -quit | grep -q .; then echo "Unexpected configuration or database dump"; exit 1; fi
+          printf '%s\n' "$GITHUB_SHA" > release/REVISION
+          tar -czf ultras-lions-production.tar.gz -C release .
+          sha256sum ultras-lions-production.tar.gz > ultras-lions-production.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lws-release
+          path: |
+            ultras-lions-production.tar.gz
+            ultras-lions-production.tar.gz.sha256
+          if-no-files-found: error
+  publish:
+    needs: package
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lws-release
+      - name: Publish tested main commit for private staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c ultras-lions-production.tar.gz.sha256
+          if gh release view "production-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already published; not replacing assets."
+            exit 0
+          fi
+          gh release create "production-$GITHUB_SHA" ultras-lions-production.tar.gz ultras-lions-production.tar.gz.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Production candidate $GITHUB_SHA" --notes "Tested candidate; staging only on LWS until activation is approved." --latest

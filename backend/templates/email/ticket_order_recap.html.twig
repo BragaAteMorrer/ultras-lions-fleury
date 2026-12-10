@@ -51,7 +51,7 @@
         </tfoot>
     </table>
 
-    {% if order.note %}
+    {% if order.note|default('') is not empty %}
         <p><strong>Note :</strong> {{ order.note }}</p>
     {% endif %}
 

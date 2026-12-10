@@ -47,35 +47,16 @@ final class SendRefreshmentReportsCommand extends Command
             $tickets = $this->entityManager->getRepository(TicketOrder::class)->findBy(['ticket' => $match, 'paid' => true]);
             $ticketQuantity = array_sum(array_map(static fn (TicketOrder $row): int => $row->getQuantity(), $tickets));
             $orders = $this->entityManager->getRepository(RefreshmentOrder::class)->findBy(['ticket' => $match, 'status' => 'confirmed']);
-            $summary = [];
-            $customerOrders = [];
-            foreach ($orders as $order) {
-                // A confirmed pre-order must belong to a settled checkout.
-                $checkout = $order->getPaymentCheckout();
-                if (!$checkout || $checkout->getStatus() !== 'paid') { continue; }
-                $reference = $checkout->getCheckoutReference() ?: 'CHECKOUT-'.$checkout->getId();
-                $customerOrders[$reference] ??= [
-                    'reference' => $reference,
-                    'name' => trim((string) $checkout->getCustomerFirstName().' '.(string) $checkout->getCustomerLastName()),
-                    'lines' => [],
-                ];
-                $customerOrders[$reference]['lines'][] = [
-                    'product' => $order->getProduct()?->getName() ?? 'Produit',
-                    'quantity' => $order->getQuantity(),
-                ];
-                $product = $order->getProduct();
-                if (!$product) { continue; }
-                $id = $product->getId();
-                $summary[$id] ??= ['name' => $product->getName(), 'quantity' => 0];
-                $summary[$id]['quantity'] += $order->getQuantity();
-            }
+            $details = (new \App\Service\PaidRefreshmentReportBuilder())->build($orders);
+            $summary = $details['refreshments'];
+            $customerOrders = $details['customerOrders'];
             // Persist an immutable snapshot and the intent BEFORE contacting SMTP.
             // An interrupted 'sending' remains pending manual reconciliation: never
             // retry blindly because SMTP acknowledgement can be lost after delivery.
             $snapshot = [
                 'ticketQuantity' => $ticketQuantity,
-                'refreshments' => array_values($summary),
-                'customerOrders' => array_values($customerOrders),
+                'refreshments' => $summary,
+                'customerOrders' => $customerOrders,
                 'recipient' => $report->getRecipient(),
                 'matchId' => $match->getId(),
             ];
