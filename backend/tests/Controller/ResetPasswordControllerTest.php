@@ -6,7 +6,7 @@ use App\Entity\User;
 use App\Repository\UserRepository;
 use App\Service\MailService;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\Tools\SchemaTool;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -14,50 +14,26 @@ final class ResetPasswordControllerTest extends WebTestCase
 {
     private const HOST = 'app.example.test';
 
+    private KernelBrowser $client;
+
     protected function setUp(): void
     {
-        self::ensureKernelShutdown();
-        static::createClient([], ['HTTP_HOST' => self::HOST]);
-
-        $entityManager = $this->entityManager();
-        $schemaTool = new SchemaTool($entityManager);
-        $metadata = [$entityManager->getClassMetadata(User::class)];
-
-        try {
-            $schemaTool->dropSchema($metadata);
-        } catch (\Throwable) {
-        }
-
-        $schemaTool->createSchema($metadata);
+        $this->client = static::createClient([], ['HTTP_HOST' => self::HOST]);
+        $this->client->disableReboot();
     }
 
     public function testForgotPasswordCreatesTokenAndSendsAbsoluteLink(): void
     {
-        $user = $this->createUser();
-        $client = static::createClient([], ['HTTP_HOST' => self::HOST]);
-
-        $capturedResetUrl = null;
+        $client = $this->client;
         $mailService = $this->createMock(MailService::class);
-        $mailService->expects(self::once())
-            ->method('send')
-            ->with(
-                $user->getEmail(),
-                'Reinitialisation de ton mot de passe',
-                'email/reset_password.html.twig',
-                self::callback(function (array $context) use (&$capturedResetUrl, $user): bool {
-                    self::assertSame($user->getId(), $context['user']->getId());
-                    self::assertArrayHasKey('resetUrl', $context);
-                    self::assertMatchesRegularExpression(
-                        '#^http://' . preg_quote(self::HOST, '#') . '/reset-password/[a-f0-9]{64}$#',
-                        $context['resetUrl']
-                    );
-
-                    $capturedResetUrl = $context['resetUrl'];
-
-                    return true;
-                })
-            );
         static::getContainer()->set(MailService::class, $mailService);
+        $user = $this->createUser();
+
+        $captured = null;
+        $mailService->expects(self::once())->method('send')
+            ->willReturnCallback(function (string $to, string $subject, string $template, array $context) use (&$captured): void {
+                $captured = [$to, $subject, $template, $context];
+            });
 
         $client->request('GET', '/forgot-password');
         $forgotToken = $client->getCrawler()->filter('input[name="_token"]')->attr('value');
@@ -76,13 +52,19 @@ final class ResetPasswordControllerTest extends WebTestCase
         self::assertNotNull($updatedUser->getResetPasswordTokenExpiresAt());
         self::assertGreaterThan(new \DateTimeImmutable(), $updatedUser->getResetPasswordTokenExpiresAt());
 
-        $plainToken = basename((string) parse_url((string) $capturedResetUrl, PHP_URL_PATH));
+        self::assertNotNull($captured);
+        self::assertSame($user->getEmail(), $captured[0]);
+        self::assertSame('Réinitialisation de ton mot de passe', $captured[1]);
+        self::assertSame('email/reset_password.html.twig', $captured[2]);
+        self::assertSame($user->getId(), $captured[3]['user']->getId());
+        self::assertMatchesRegularExpression('#^http://' . preg_quote(self::HOST, '#') . '/reset-password/[a-f0-9]{64}$#', $captured[3]['resetUrl']);
+        $plainToken = basename((string) parse_url($captured[3]['resetUrl'], PHP_URL_PATH));
         self::assertSame(hash('sha256', $plainToken), $updatedUser->getResetPasswordToken());
     }
 
     public function testForgotPasswordReturnsGenericResponseForUnknownEmail(): void
     {
-        $client = static::createClient([], ['HTTP_HOST' => self::HOST]);
+        $client = $this->client;
 
         $mailService = $this->createMock(MailService::class);
         $mailService->expects(self::never())->method('send');
@@ -101,14 +83,15 @@ final class ResetPasswordControllerTest extends WebTestCase
 
     public function testForgotPasswordKeepsGenericResponseWhenMailerFails(): void
     {
-        $user = $this->createUser();
-        $client = static::createClient([], ['HTTP_HOST' => self::HOST]);
-
+        $client = $this->client;
         $mailService = $this->createMock(MailService::class);
+        static::getContainer()->set(MailService::class, $mailService);
+        $user = $this->createUser();
+
+
         $mailService->expects(self::once())
             ->method('send')
             ->willThrowException(new \RuntimeException('SMTP down'));
-        static::getContainer()->set(MailService::class, $mailService);
 
         $client->request('GET', '/forgot-password');
         $forgotToken = $client->getCrawler()->filter('input[name="_token"]')->attr('value');
@@ -130,17 +113,18 @@ final class ResetPasswordControllerTest extends WebTestCase
     {
         $oldPassword = 'OldP@ssword1';
         $newPassword = 'NewP@ssword1';
-        $user = $this->createUser($oldPassword);
-        $client = static::createClient([], ['HTTP_HOST' => self::HOST]);
-
+        $client = $this->client;
         $mailService = $this->createMock(MailService::class);
+        static::getContainer()->set(MailService::class, $mailService);
+        $user = $this->createUser($oldPassword);
+
+
         $capturedResetUrl = null;
         $mailService->expects(self::once())
             ->method('send')
             ->willReturnCallback(function (string $to, string $subject, string $template, array $context) use (&$capturedResetUrl): void {
                 $capturedResetUrl = $context['resetUrl'];
             });
-        static::getContainer()->set(MailService::class, $mailService);
 
         $client->request('GET', '/forgot-password');
         $forgotToken = $client->getCrawler()->filter('input[name="_token"]')->attr('value');
@@ -176,17 +160,18 @@ final class ResetPasswordControllerTest extends WebTestCase
         self::assertFalse($this->passwordHasher()->isPasswordValid($updatedUser, $oldPassword));
 
         $this->assertLoginFails(
-            static::createClient([], ['HTTP_HOST' => self::HOST]),
+            $client,
             $updatedUser->getEmail(),
             $oldPassword
         );
 
         $this->assertLoginSucceeds(
-            static::createClient([], ['HTTP_HOST' => self::HOST]),
+            $client,
             $updatedUser->getEmail(),
             $newPassword
         );
 
+        $client->request('GET', '/logout');
         $client->request('GET', '/reset-password/' . $plainToken);
         self::assertResponseRedirects('/forgot-password');
     }
@@ -199,7 +184,7 @@ final class ResetPasswordControllerTest extends WebTestCase
         $user->setResetPasswordTokenExpiresAt(new \DateTimeImmutable('-10 minutes'));
         $this->entityManager()->flush();
 
-        $client = static::createClient([], ['HTTP_HOST' => self::HOST]);
+        $client = $this->client;
         $client->request('GET', '/reset-password/' . $plainToken);
 
         self::assertResponseRedirects('/forgot-password');
@@ -212,6 +197,7 @@ final class ResetPasswordControllerTest extends WebTestCase
         $user = new User();
         $user->setEmail($email);
         $user->setRoles(['ROLE_USER']);
+        $user->setVerified(true);
         $user->setPassword($this->passwordHasher()->hashPassword($user, $plainPassword));
 
         $this->entityManager()->persist($user);
