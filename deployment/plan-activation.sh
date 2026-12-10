@@ -13,10 +13,11 @@ candidate="$root/releases/$sha/backend"
 [ -f "$live/.env" ]
 [ ! -e "$candidate/.env" ] && [ ! -e "$candidate/public/uploads" ]
 echo "Candidate $sha"
-echo 'Files to synchronize (dry-run only, not an activation command):'
+echo 'Synchronization statistics (dry-run only, not an activation command):'
 for dir in assets bin config migrations src templates translations vendor; do
+    echo "===== $dir ====="
     [ -d "$candidate/$dir" ] && [ -d "$live/$dir" ]
-    rsync -ani --delete --exclude='/secrets/' --exclude='/Version20261014155937.php' "$candidate/$dir/" "$live/$dir/"
+    rsync -an --stats --delete --exclude='/secrets/' --exclude='/Version20261014155937.php' "$candidate/$dir/" "$live/$dir/"
 done
 echo 'Managed root files: composer.json composer.lock importmap.php symfony.lock public/index.php'
 echo 'Preserved: .env*, public/uploads, maintenance files, var, production .htaccess, historical migration, secrets'

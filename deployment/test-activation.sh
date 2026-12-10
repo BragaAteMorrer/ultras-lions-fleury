@@ -37,13 +37,18 @@ CURL
 cat > "$LWS_DEPLOY_ROOT/backup-production.sh" <<'BACKUP'
 #!/usr/bin/env bash
 set -eu
-dest=$(mktemp -d "$LWS_BACKUP_ROOT/snapshot-XXXXXXXX")
+dest="$LWS_BACKUP_ROOT/snapshot-$-$RANDOM"
+mkdir -m 700 "$dest"
 echo fixture > "$dest/database.sql.gz"
 echo fixture > "$dest/site.tar.gz"
 (cd "$dest" && sha256sum database.sql.gz site.tar.gz > SHA256SUMS)
 echo "Backup saved: $dest"
 BACKUP
 chmod +x "$LWS_PHP_BIN" "$LWS_CURL_BIN"
+# Exercise missing optional bundles and the restricted shell.
+rm -rf "$candidate/public/bundles"
+mktemp() { echo 'mktemp unavailable in restricted shell' >&2; return 127; }
+export -f mktemp
 bash deployment/activate-release.sh apply "$sha" --confirm-restore-tested
 test -f "$live/src/new.php"
 test ! -e "$live/src/old.php"
