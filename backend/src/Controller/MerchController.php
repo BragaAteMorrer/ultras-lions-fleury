@@ -43,10 +43,10 @@ class MerchController extends AbstractController
         }
 
         $isMember = $this->getUser() !== null;
-        $items = $merchRepository->findVisibleForUser($selectedCategory, $isMember);
+        $items = $merchRepository->findCatalogForUser($selectedCategory, $isMember);
         $prices = [];
         foreach ($items as $item) {
-            $prices[$item->getId()] = $item->getPriceForUser($isMember);
+            $prices[$item->getId()] = $item->getPriceForUser($isMember || $item->getAudience() === 'members');
         }
 
         return $this->render('merch/list.html.twig', [
@@ -67,13 +67,14 @@ class MerchController extends AbstractController
         $preferredSize = $sizingService->getPreferredSizeForUser($item, $user);
 
         $isMember = $this->getUser() !== null;
-        if (!$item->isVisibleForUser($isMember)) {
+        if (!$item->isCatalogVisibleForUser($isMember)) {
             throw $this->createNotFoundException();
         }
 
         return $this->render('merch/show.html.twig', [
             'item' => $item,
-            'price' => $item->getPriceForUser($isMember),
+            'price' => $item->getPriceForUser($isMember || $item->getAudience() === 'members'),
+            'canPurchase' => $item->canPurchase($isMember),
             'isMember' => $isMember,
             'sizeChoices' => $sizeChoices,
             'preferredSize' => $preferredSize,
@@ -89,8 +90,8 @@ class MerchController extends AbstractController
         EntityManagerInterface $em
     ): Response {
         $isMember = $this->getUser() !== null;
-        if (!$item->isVisibleForUser($isMember)) {
-            throw $this->createNotFoundException();
+        if (!$item->canPurchase($isMember)) {
+            throw $this->createAccessDeniedException('Article réservé aux membres connectés.');
         }
 
         $user = $this->getUser() instanceof User ? $this->getUser() : null;
@@ -197,8 +198,8 @@ class MerchController extends AbstractController
         CartService $cartService
     ): Response {
         $isMember = $this->getUser() !== null;
-        if (!$item->isVisibleForUser($isMember)) {
-            throw $this->createNotFoundException();
+        if (!$item->canPurchase($isMember)) {
+            throw $this->createAccessDeniedException('Article réservé aux membres connectés.');
         }
 
         $size = (string) $request->request->get('size', 'TU');
@@ -254,6 +255,10 @@ class MerchController extends AbstractController
             $product = $byId[$row['id']] ?? null;
             if (!$product) {
                 continue;
+            }
+            if (!$product->canPurchase($this->getUser() !== null)) {
+                $this->addFlash('warning', 'Un article de ton panier est réservé aux membres.');
+                return $this->redirectToRoute('cart_index');
             }
             $qty = (int) $row['quantity'];
             $size = (string) $row['size'];
@@ -372,6 +377,9 @@ class MerchController extends AbstractController
             $product = $byId[$row['id']] ?? null;
             if (!$product) {
                 continue;
+            }
+            if (!$product->canPurchase($this->getUser() !== null)) {
+                return new JsonResponse(['error' => 'members_only', 'message' => 'Article réservé aux membres.'], 403);
             }
             $qty = (int) $row['quantity'];
             $size = (string) $row['size'];

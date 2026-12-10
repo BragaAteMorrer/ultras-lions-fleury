@@ -229,6 +229,24 @@ class Merch
         return $total;
     }
 
+    /** A public showcase does not grant permission to purchase. */
+    public function isCatalogVisibleForUser(bool $isMember, ?\DateTimeInterface $now = null): bool
+    {
+        if ($isMember) {
+            return true;
+        }
+
+        $now ??= new \DateTimeImmutable();
+
+        return in_array($this->audience, ['public', 'members'], true)
+            && ($this->publicUntil === null || $this->publicUntil >= $now);
+    }
+
+    public function canPurchase(bool $isMember, ?\DateTimeInterface $now = null): bool
+    {
+        return $this->isVisibleForUser($isMember, $now);
+    }
+
     public function isVisibleForUser(bool $isMember, ?\DateTimeInterface $now = null): bool
     {
         if (!$isMember && $this->audience !== 'public') {

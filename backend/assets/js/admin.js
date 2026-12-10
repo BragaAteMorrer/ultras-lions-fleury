@@ -164,3 +164,25 @@ document.addEventListener('turbo:load', () => {
     initAdminConfirmations();
     initAdminSidebarToggle();
 });
+
+function initAdminNavSearch() {
+    const input = document.querySelector('[data-admin-nav-search]');
+    if (!input || input.dataset.ready === '1') return;
+    input.dataset.ready = '1';
+    const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+    input.addEventListener('input', () => {
+        const query = normalize(input.value);
+        document.querySelectorAll('.admin-nav-group').forEach(group => {
+            const heading = normalize(group.querySelector('h2')?.textContent || '');
+            let visible = 0;
+            group.querySelectorAll('.admin-nav-link').forEach(link => {
+                const match = !query || normalize(link.textContent).includes(query) || heading.includes(query);
+                link.hidden = !match;
+                if (match) visible++;
+            });
+            group.hidden = visible === 0;
+        });
+    });
+}
+document.addEventListener('DOMContentLoaded', initAdminNavSearch);
+document.addEventListener('turbo:load', initAdminNavSearch);
