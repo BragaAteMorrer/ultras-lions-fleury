@@ -24,11 +24,13 @@ final class ResetPasswordControllerTest extends WebTestCase
 
     public function testForgotPasswordCreatesTokenAndSendsAbsoluteLink(): void
     {
-        $user = $this->createUser();
         $client = $this->client;
+        $mailService = $this->createMock(MailService::class);
+        static::getContainer()->set(MailService::class, $mailService);
+        $user = $this->createUser();
 
         $capturedResetUrl = null;
-        $mailService = $this->createMock(MailService::class);
+
         $mailService->expects(self::once())
             ->method('send')
             ->with(
@@ -48,7 +50,6 @@ final class ResetPasswordControllerTest extends WebTestCase
                     return true;
                 })
             );
-        static::getContainer()->set(MailService::class, $mailService);
 
         $client->request('GET', '/forgot-password');
         $forgotToken = $client->getCrawler()->filter('input[name="_token"]')->attr('value');
@@ -92,14 +93,15 @@ final class ResetPasswordControllerTest extends WebTestCase
 
     public function testForgotPasswordKeepsGenericResponseWhenMailerFails(): void
     {
-        $user = $this->createUser();
         $client = $this->client;
-
         $mailService = $this->createMock(MailService::class);
+        static::getContainer()->set(MailService::class, $mailService);
+        $user = $this->createUser();
+
+
         $mailService->expects(self::once())
             ->method('send')
             ->willThrowException(new \RuntimeException('SMTP down'));
-        static::getContainer()->set(MailService::class, $mailService);
 
         $client->request('GET', '/forgot-password');
         $forgotToken = $client->getCrawler()->filter('input[name="_token"]')->attr('value');
@@ -121,17 +123,18 @@ final class ResetPasswordControllerTest extends WebTestCase
     {
         $oldPassword = 'OldP@ssword1';
         $newPassword = 'NewP@ssword1';
-        $user = $this->createUser($oldPassword);
         $client = $this->client;
-
         $mailService = $this->createMock(MailService::class);
+        static::getContainer()->set(MailService::class, $mailService);
+        $user = $this->createUser($oldPassword);
+
+
         $capturedResetUrl = null;
         $mailService->expects(self::once())
             ->method('send')
             ->willReturnCallback(function (string $to, string $subject, string $template, array $context) use (&$capturedResetUrl): void {
                 $capturedResetUrl = $context['resetUrl'];
             });
-        static::getContainer()->set(MailService::class, $mailService);
 
         $client->request('GET', '/forgot-password');
         $forgotToken = $client->getCrawler()->filter('input[name="_token"]')->attr('value');
