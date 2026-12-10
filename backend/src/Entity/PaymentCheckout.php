@@ -82,7 +82,7 @@ class PaymentCheckout
         }
         $this->reviewResolution = $resolution;
         $this->reviewReference = trim($reference);
-        $this->reviewResolvedAt = new \DateTimeImmutable();
+        $this->reviewResolvedAt = new \DateTime();
     }
 
     public function getId(): ?int { return $this->id; }

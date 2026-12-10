@@ -49,9 +49,9 @@
                     <small>transactions à vérifier</small>
                 </article>
                 <article class="admin-dashboard-hero-card">
-                    <span>CA du jour</span>
+                    <span>Commandes du jour</span>
                     <strong>{{ summary.revenueToday|default(0)|number_format(2, ',', ' ') }} EUR</strong>
-                    <small>commande(s) réelles</small>
+                    <small>montant commandé, pas encaissé</small>
                 </article>
                 <article class="admin-dashboard-hero-card">
                     <span>Dons du jour</span>
@@ -72,6 +72,30 @@
                     </a>
                 {% endfor %}
             </div>
+        </section>
+
+        <section class="admin-panel" aria-labelledby="admin-finance-title">
+            <div class="admin-panel-head">
+                <div><p class="admin-kicker">Trésorerie</p><h2 id="admin-finance-title">Paiements enregistrés sur le site</h2></div>
+                <a class="btn btn-outline-light btn-sm" href="{{ path('admin_payment_reviews') }}">Régularisations</a>
+            </div>
+            <p class="small text-white-50">Période : {{ dashboard.period.label }}. Montants bruts des transactions enregistrées en EUR, hors frais et remboursements externes non rapprochés. Ce tableau ne représente ni le solde bancaire ni la comptabilité complète. Les ventes physiques/importées sans checkout et les dons sont suivis séparément.</p>
+            <div class="admin-shortcuts-grid">
+                {% for key, label in {
+                    'onlinePaid': 'SumUp — payés',
+                    'onlineFulfilled': 'SumUp — régularisés et remis',
+                    'onlineReview': 'SumUp — à régulariser',
+                    'onlineRefunded': 'SumUp — remboursement déclaré',
+                    'cashPaid': 'Espèces — checkout confirmé',
+                    'cashPending': 'Espèces — en attente'
+                } %}
+                    <article class="admin-stat-card admin-stat-card--kpi">
+                        <span class="admin-stat-label">{{ label }}</span>
+                        <strong class="admin-stat-value">{{ dashboard.finance[key]|default(0)|number_format(2, ',', ' ') }} €</strong>
+                    </article>
+                {% endfor %}
+            </div>
+            <p class="small text-white-50 mt-3 mb-0">Les régularisations sont rattachées à la date du paiement initial. Les espèces en attente sont rattachées à la date de commande. Les catégories ne doivent pas être additionnées pour calculer un solde.</p>
         </section>
 
         <section class="admin-kpi-grid">
@@ -149,7 +173,7 @@
                             <div class="admin-chart-bars">
                                 {% for point in chart.series|default([]) %}
                                     {% set height = chart.max > 0 ? ((point.value / chart.max) * 100) : 0 %}
-                                    {% set isMoneyChart = chart.label == "Chiffre d'affaires" or chart.label starts with 'CA' %}
+                                    {% set isMoneyChart = chart.label in ['Montants commandés', 'Commandes + dons reçus'] %}
                                     {% set valueLabel = isMoneyChart ? (point.value|number_format(2, ',', ' ') ~ ' EUR') : (point.value|number_format(0, ',', ' ')) %}
                                     {% set labelEvery = chart.series|length > 21 ? 4 : (chart.series|length > 14 ? 3 : 1) %}
                                     {% set showLabel = loop.first or loop.last or (loop.index0 % labelEvery == 0) %}
@@ -264,7 +288,7 @@
                                     </span>
                                     <span>
                                         <strong>{{ match.revenue|number_format(2, ',', ' ') }} EUR</strong>
-                                        <small>CA</small>
+                                        <small>Commandé</small>
                                     </span>
                                 </div>
                             </article>
