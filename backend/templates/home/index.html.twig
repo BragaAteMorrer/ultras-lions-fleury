@@ -99,7 +99,7 @@
                             <div class="card-body">
                                 <span class="badge bg-danger text-uppercase mb-2">Article</span>
                                 <h3 class="card-title">{{ item.title }}</h3>
-                                <p class="card-text">{{ item.content|striptags|u.truncate(120, '…') }}</p>
+                                <p class="card-text">{{ item.content|striptags|slice(0,120) }}{% if item.content|striptags|length > 120 %}…{% endif %}</p>
                             </div>
 
                         </a>
