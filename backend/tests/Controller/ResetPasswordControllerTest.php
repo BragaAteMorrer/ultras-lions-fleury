@@ -29,27 +29,11 @@ final class ResetPasswordControllerTest extends WebTestCase
         static::getContainer()->set(MailService::class, $mailService);
         $user = $this->createUser();
 
-        $capturedResetUrl = null;
-
-        $mailService->expects(self::once())
-            ->method('send')
-            ->with(
-                $user->getEmail(),
-                'Reinitialisation de ton mot de passe',
-                'email/reset_password.html.twig',
-                self::callback(function (array $context) use (&$capturedResetUrl, $user): bool {
-                    self::assertSame($user->getId(), $context['user']->getId());
-                    self::assertArrayHasKey('resetUrl', $context);
-                    self::assertMatchesRegularExpression(
-                        '#^http://' . preg_quote(self::HOST, '#') . '/reset-password/[a-f0-9]{64}$#',
-                        $context['resetUrl']
-                    );
-
-                    $capturedResetUrl = $context['resetUrl'];
-
-                    return true;
-                })
-            );
+        $captured = null;
+        $mailService->expects(self::once())->method('send')
+            ->willReturnCallback(function (string $to, string $subject, string $template, array $context) use (&$captured): void {
+                $captured = [$to, $subject, $template, $context];
+            });
 
         $client->request('GET', '/forgot-password');
         $forgotToken = $client->getCrawler()->filter('input[name="_token"]')->attr('value');
@@ -68,7 +52,13 @@ final class ResetPasswordControllerTest extends WebTestCase
         self::assertNotNull($updatedUser->getResetPasswordTokenExpiresAt());
         self::assertGreaterThan(new \DateTimeImmutable(), $updatedUser->getResetPasswordTokenExpiresAt());
 
-        $plainToken = basename((string) parse_url((string) $capturedResetUrl, PHP_URL_PATH));
+        self::assertNotNull($captured);
+        self::assertSame($user->getEmail(), $captured[0]);
+        self::assertSame('Réinitialisation de ton mot de passe', $captured[1]);
+        self::assertSame('email/reset_password.html.twig', $captured[2]);
+        self::assertSame($user->getId(), $captured[3]['user']->getId());
+        self::assertMatchesRegularExpression('#^http://' . preg_quote(self::HOST, '#') . '/reset-password/[a-f0-9]{64}$#', $captured[3]['resetUrl']);
+        $plainToken = basename((string) parse_url($captured[3]['resetUrl'], PHP_URL_PATH));
         self::assertSame(hash('sha256', $plainToken), $updatedUser->getResetPasswordToken());
     }
 

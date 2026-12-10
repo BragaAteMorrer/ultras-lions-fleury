@@ -24,7 +24,7 @@ final class EmailTemplateTest extends KernelTestCase
             'user' => $user,
             'resetUrl' => 'http://localhost/reset-password/' . str_repeat('a', 64),
         ]);
-        self::assertStringContainsString('Reinitialise ton mot de passe', $resetHtml);
+        self::assertStringContainsString('Réinitialisation du mot de passe', $resetHtml);
         self::assertStringContainsString('http://localhost/reset-password/', $resetHtml);
 
         $welcomeHtml = $this->renderEmail($twig, 'email/welcome.html.twig', [
