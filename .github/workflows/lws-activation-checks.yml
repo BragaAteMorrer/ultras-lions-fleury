@@ -4,6 +4,9 @@ on:
     paths:
       - 'deployment/activate-release.sh'
       - 'deployment/test-activation.sh'
+      - 'deployment/auto-deploy.sh'
+      - 'deployment/run-business-cron.sh'
+      - 'deployment/test-auto-deploy.sh'
       - '.github/workflows/lws-activation-checks.yml'
 permissions:
   contents: read
@@ -16,3 +19,5 @@ jobs:
           persist-credentials: false
       - run: bash -n deployment/activate-release.sh && bash -n deployment/test-activation.sh
       - run: bash deployment/test-activation.sh
+
+      - run: bash -n deployment/auto-deploy.sh && bash -n deployment/run-business-cron.sh && bash deployment/test-auto-deploy.sh
