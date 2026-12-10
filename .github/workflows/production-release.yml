@@ -83,12 +83,33 @@ jobs:
           composer install --no-dev --no-interaction --prefer-dist --no-progress --no-scripts
           composer check-platform-reqs --no-dev
           composer audit --no-dev
+      - name: Build production assets without live credentials
+        working-directory: backend
+        env:
+          APP_ENV: prod
+          APP_DEBUG: '0'
+          APP_SECRET: ci-assets-only
+          DATABASE_URL: mysql://ci:ci@127.0.0.1:3306/ci_assets?serverVersion=mariadb-10.11.0
+          MAILER_DSN: "null://null"
+          MAILER_FROM: "ci@example.test"
+          DEFAULT_URI: "https://example.test"
+          SUMUP_API_KEY: ""
+          SUMUP_MERCHANT_CODE: ""
+        run: |
+          php bin/console importmap:install --env=prod --no-interaction
+          php bin/console assets:install public --env=prod --no-interaction
+          php bin/console asset-map:compile --env=prod --no-interaction
       - name: Package explicit application paths only
         run: |
           set -euo pipefail
           mkdir -p release
-          git archive "$GITHUB_SHA" backend/assets backend/bin backend/config backend/migrations backend/public/index.php backend/public/.htaccess backend/src backend/templates backend/translations backend/composer.json backend/composer.lock backend/importmap.php backend/symfony.lock | tar -xf - -C release
+          mapfile -d '' -t migrations < <(git ls-files -z -- 'backend/migrations/*.php')
+          test "${#migrations[@]}" -gt 0
+          git archive "$GITHUB_SHA" backend/assets backend/bin backend/config "${migrations[@]}" backend/public/index.php backend/public/.htaccess backend/src backend/templates backend/translations backend/composer.json backend/composer.lock backend/importmap.php backend/symfony.lock | tar -xf - -C release
           cp -a backend/vendor release/backend/vendor
+          cp -a backend/public/assets release/backend/public/assets
+          if [ -d backend/public/bundles ]; then cp -a backend/public/bundles release/backend/public/bundles; fi
+          if [ -d backend/assets/vendor ]; then cp -a backend/assets/vendor release/backend/assets/vendor; fi
           if find release -type l -print -quit | grep -q .; then echo "Unexpected symlinks"; exit 1; fi
           if find release/backend -type f \( -name '.env*' -o -name '*.sql' -o -name '*.sql.gz' -o -name '*.dump' -o -name 'prod.decrypt.private.php' \) -not -path '*/vendor/*' -print -quit | grep -q .; then echo "Unexpected configuration or database dump"; exit 1; fi
           printf '%s\n' "$GITHUB_SHA" > release/REVISION
