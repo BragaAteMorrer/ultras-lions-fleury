@@ -374,14 +374,14 @@ class AdminCrudRegistry
                 'singular' => 'Produit',
                 'entity' => Merch::class,
                 'order' => ['id' => 'DESC'],
-                'list' => ['id' => 'ID', 'title' => 'Titre', 'category' => 'Categorie', 'price' => 'Prix', 'memberPrice' => 'Prix membre', 'audience' => 'Visibilite', 'publicUntil' => 'Visible jusqu\'au', 'displayInGadgetHistory' => 'Gadget'],
+                'list' => ['id' => 'ID', 'title' => 'Titre', 'category' => 'Categorie', 'price' => 'Prix', 'memberPrice' => 'Prix membre', 'audience' => 'Droit d’achat', 'publicUntil' => 'Visible jusqu\'au', 'displayInGadgetHistory' => 'Gadget'],
                 'fields' => [
                     'title' => ['type' => TextType::class, 'label' => 'Titre', 'attr' => ['data-merch-title' => '1']],
                     'category' => ['type' => EntityType::class, 'label' => 'Categorie', 'required' => false, 'class' => MerchCategory::class, 'choice_label' => 'name', 'placeholder' => 'Aucune categorie', 'attr' => ['data-merch-category' => '1']],
                     'price' => ['type' => MoneyType::class, 'label' => 'Prix non-connecte', 'currency' => 'EUR', 'attr' => ['data-merch-price' => '1']],
                     'memberPrice' => ['type' => MoneyType::class, 'label' => 'Prix connecte', 'currency' => 'EUR', 'required' => false, 'attr' => ['data-merch-member-price' => '1']],
                     'audience' => ['type' => ChoiceType::class, 'label' => 'Droit d’achat', 'choices' => ['Achat public' => 'public', 'Achat réservé aux membres' => 'members'], 'help' => 'Les deux types apparaissent en vitrine. Seuls les comptes connectés peuvent acheter les exclusivités membres.', 'attr' => ['data-merch-audience' => '1']],
-                    'publicUntil' => ['type' => DateTimeType::class, 'label' => 'Visible jusqu\'au', 'required' => false, 'widget' => 'single_text', 'input' => 'datetime_immutable', 'help' => 'A partir de cette date, le produit n\'apparait plus au public.'],
+                    'publicUntil' => ['type' => DateTimeType::class, 'label' => 'Visible jusqu\'au', 'required' => false, 'widget' => 'single_text', 'input' => 'datetime', 'help' => 'A partir de cette date, le produit n\'apparait plus au public.'],
                     'image' => ['type' => EntityType::class, 'label' => 'Image principale', 'required' => false, 'class' => Media::class, 'choice_label' => static fn (?Media $media): string => $media instanceof Media
                         ? (trim((string) $media->getAlt()) !== ''
                             ? trim((string) $media->getAlt())

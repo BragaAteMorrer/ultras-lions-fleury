@@ -57,6 +57,9 @@ final class MerchShowcaseTest extends WebTestCase
         $client->request('GET', '/table-de-vente/'.$publicId);
         self::assertResponseIsSuccessful();
         self::assertSelectorExists('form.merch-show-form');
+        $client->request('POST', '/table-de-vente/'.$publicId.'/acheter');
+        self::assertResponseRedirects('/table-de-vente/'.$publicId, 303);
+        self::assertSame(5, static::getContainer()->get(EntityManagerInterface::class)->find(Merch::class, $publicId)->getTotalStock());
         $client->request('GET', '/table-de-vente/'.$expiredId);
         self::assertResponseStatusCodeSame(404);
         $client->loginUser($user);
