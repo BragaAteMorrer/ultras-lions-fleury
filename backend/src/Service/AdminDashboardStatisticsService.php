@@ -105,7 +105,7 @@ class AdminDashboardStatisticsService
                 'date' => $donation->getPaidAt() ?? $donation->getCreatedAt(),
                 'status' => $donation->getPaymentStatusTranslationKey(),
             ];
-        }, $this->donationRepository->findTopPaid(5));
+        }, $this->donationRepository->findTopPaidInPeriod($period['start'], $period['end'], 5));
         $ticketMatches = $this->formatMatchBreakdown($this->ticketOrderRepository->findMatchBreakdown($period['start'], $period['end'], 12));
         $lowStock = $this->merchStockRepository->findLowStock(5);
         $pendingCheckouts = $this->paymentCheckoutRepository->countPending();
@@ -168,6 +168,7 @@ class AdminDashboardStatisticsService
                 'comparison' => $period['comparisonLabel'],
             ],
             'finance' => $this->paymentCheckoutRepository->financialSummary($period['start'], $period['end']),
+            'physicalSales' => $this->merchOrderRepository->physicalSalesSummary($period['start'], $period['end']),
             'kpis' => [
                 [
                     'label' => 'Visites',

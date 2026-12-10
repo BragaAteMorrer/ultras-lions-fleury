@@ -75,7 +75,7 @@ class HomeController extends AbstractController
             ->getResult();
 
         // 4. Merch
-        $merch = array_slice($merchRepository->findVisibleForUser(null, $isMember), 0, 3);
+        $merch = array_slice($merchRepository->findCatalogForUser(null, $isMember), 0, 3);
 
         // 5. Groupe
         $group = $em->createQueryBuilder()
@@ -105,6 +105,7 @@ class HomeController extends AbstractController
             'tickets' => $tickets,
             'galleries' => $galleries,
             'merch' => $merch,
+            'viewerIsMember' => $isMember,
             'group' => $group,
             'gadgets' => $gadgets,
         ]);

@@ -21,13 +21,10 @@
         <meta name="description" content="{{ metaDescription|striptags|trim|e('html_attr') }}">
     {% endif %}
 
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-MDCC90XZCY"></script>
-    <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', 'G-MDCC90XZCY');
-    </script>
+    {# Third-party analytics stays disabled pending a reviewed consent mechanism. #}
+    {% if app.request.attributes.get('_route') starts with 'profile_' or app.request.pathInfo starts with '/profil' or app.request.pathInfo starts with '/commande' or app.request.pathInfo starts with '/merci' or app.request.pathInfo starts with '/cartage' or app.request.pathInfo starts with '/register' or app.request.pathInfo starts with '/login' or app.request.pathInfo starts with '/invitation' or app.request.pathInfo starts with '/panier' %}
+        <meta name="robots" content="noindex, nofollow">
+    {% endif %}
 
     <link rel="icon" href="{{ asset('uploads/media/logo-final-ultras-lions-autre-presentation-698f45473c58b662105614.png') }}">
 

@@ -95,6 +95,17 @@
                     </article>
                 {% endfor %}
             </div>
+            <div class="admin-shortcuts-grid mt-3">
+                <article class="admin-stat-card admin-stat-card--kpi">
+                    <span class="admin-stat-label">Ventes physiques SumUp enregistrées</span>
+                    <strong class="admin-stat-value">{{ dashboard.physicalSales.sumupPos|default(0)|number_format(2, ',', ' ') }} €</strong>
+                </article>
+                <article class="admin-stat-card admin-stat-card--kpi">
+                    <span class="admin-stat-label">Lignes issues des imports CSV SumUp</span>
+                    <strong class="admin-stat-value">{{ dashboard.physicalSales.sumupImport|default(0)|number_format(2, ',', ' ') }} €</strong>
+                </article>
+            </div>
+            <p class="small text-white-50 mt-2">Ces ventes sont des écritures locales, pas des encaissements rapprochés avec la banque. Les références historiques peuvent se recouper ; aucun total consolidé n'est affiché.</p>
             <p class="small text-white-50 mt-3 mb-0">Les régularisations sont rattachées à la date du paiement initial. Les espèces en attente sont rattachées à la date de commande. Les catégories ne doivent pas être additionnées pour calculer un solde.</p>
         </section>
 

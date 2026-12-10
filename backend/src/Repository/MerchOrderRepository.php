@@ -145,4 +145,25 @@ class MerchOrderRepository extends ServiceEntityRepository
             ]
         );
     }
+    /**
+     * Physical POS and imported lines only. Not added to online checkout amounts.
+     * @return array{sumupPos: float, sumupImport: float}
+     */
+    public function physicalSalesSummary(\DateTimeImmutable $from, \DateTimeImmutable $to): array
+    {
+        $rows = $this->getEntityManager()->getConnection()->fetchAllAssociative(
+            "SELECT payment_method, SUM(total_price) AS total FROM merch_order
+             WHERE payment_method IN ('sumup_pos', 'sumup_import')
+               AND confirmed_at IS NOT NULL AND executed = 1
+               AND created_at BETWEEN :from AND :to
+             GROUP BY payment_method",
+            ['from' => $from, 'to' => $to],
+            ['from' => Types::DATETIME_IMMUTABLE, 'to' => Types::DATETIME_IMMUTABLE]
+        );
+        $totals = ['sumupPos' => 0.0, 'sumupImport' => 0.0];
+        foreach ($rows as $row) {
+            $totals[$row['payment_method'] === 'sumup_pos' ? 'sumupPos' : 'sumupImport'] = round((float) $row['total'], 2);
+        }
+        return $totals;
+    }
 }

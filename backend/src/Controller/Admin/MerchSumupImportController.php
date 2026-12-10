@@ -68,7 +68,7 @@ class MerchSumupImportController extends AbstractController
         }
 
         $delimiter = $this->detectDelimiter($file->getPathname());
-        $headers = fgetcsv($handle, 0, $delimiter);
+        $headers = fgetcsv($handle, 0, $delimiter, '"', '');
         if (!is_array($headers)) {
             fclose($handle);
             throw new \RuntimeException('Le CSV ne contient pas d\'en-tete.');
@@ -80,7 +80,7 @@ class MerchSumupImportController extends AbstractController
         $errors = [];
         $lineNumber = 1;
 
-        while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
+        while (($row = fgetcsv($handle, 0, $delimiter, '"', '')) !== false) {
             $lineNumber++;
             if (!is_array($row) || $this->isRowEmpty($row)) {
                 continue;
@@ -105,6 +105,12 @@ class MerchSumupImportController extends AbstractController
                 continue;
             }
 
+            if ($reference === '' || $date === null || $unitPrice === null || !is_finite($unitPrice) || $unitPrice < 0) {
+                $errors[] = ['row' => $lineNumber, 'message' => 'Référence, date et prix de transaction valides obligatoires.'];
+                $skipped++;
+                continue;
+            }
+
             $stock = $this->stockManager->findStockBySku($sku);
             if (!$stock) {
                 $errors[] = ['row' => $lineNumber, 'message' => sprintf('Aucun stock local pour le SKU %s.', $sku)];
@@ -119,10 +125,10 @@ class MerchSumupImportController extends AbstractController
                     quantity: $quantity,
                     paymentMethod: 'sumup_import',
                     useMemberPrice: false,
-                    sumupReference: $reference !== '' ? $reference : $sku,
+                    sumupReference: $reference,
                     note: 'Import CSV SumUp',
                     confirmedBy: $this->getUser() instanceof User ? $this->getUser() : null,
-                    occurredAt: $date,
+                    createdAt: $date,
                     unitPrice: $unitPrice,
                 );
                 $processed++;
@@ -212,7 +218,7 @@ class MerchSumupImportController extends AbstractController
             return 0;
         }
 
-        return max(0, (int) preg_replace('/[^0-9-]/', '', $value));
+        return ctype_digit($value) ? (int) $value : 0;
     }
 
     /**
