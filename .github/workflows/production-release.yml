@@ -25,7 +25,7 @@ jobs:
       - run: bash deployment/test-stage-release.sh
   verify:
     needs: staging-test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     services:
       mariadb:
@@ -103,6 +103,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: package
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
