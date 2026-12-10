@@ -37,6 +37,12 @@ final class SendCheckoutEmailsCommand extends Command
             if (!$claimed) { continue; }
 
             $checkout = $job->getCheckout();
+            if ($checkout->getStatus() !== 'paid') {
+                $job->markUncertain();
+                $this->em->flush();
+                $output->writeln('Commande #'.$checkout->getId().' : paiement non confirmé, envoi suspendu.');
+                continue;
+            }
             $to = $checkout->getEmail() ?: $checkout->getUser()?->getUserIdentifier();
             if (!$to || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
                 $job->markUncertain();

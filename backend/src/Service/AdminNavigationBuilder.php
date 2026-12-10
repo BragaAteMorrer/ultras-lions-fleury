@@ -53,6 +53,7 @@ class AdminNavigationBuilder
                 $this->crud('QR codes', 'bi bi-qr-code', 'qr-cartage'),
                 $this->crud('Codes d’accès', 'bi bi-key', 'codes-acces'),
                 $this->route($this->translator->trans('admin.navigation.mailing'), 'bi bi-envelope', 'app_admin_mailing'),
+                $this->route('Suivi des envois', 'bi bi-envelope-check', 'admin_delivery_status'),
             ]],
             ['label' => 'Communication et contenu', 'items' => [
                 $this->crud('Actualités', 'bi bi-newspaper', 'articles'),
