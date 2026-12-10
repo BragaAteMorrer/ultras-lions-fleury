@@ -1,41 +1,41 @@
 name: Refresh vulnerable Composer lockfile
 on:
   push:
-    branches:
-      - security/p1-checkout-hardening-20261013
+    branches: [fix/lws-production-reconciliation-20261210]
     paths:
       - backend/composer.json
-      - backend/composer.lock
       - .github/workflows/refresh-security-lock.yml
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   refresh-lock:
+    if: github.ref == 'refs/heads/fix/lws-production-reconciliation-20261210'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
-        with:
-          persist-credentials: true
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: dom, gd, intl, mbstring, pdo_mysql, zip
           coverage: none
-      - name: Upgrade dependencies and regenerate lock
+      - name: Resolve patched dependencies
         working-directory: backend
-        run: composer update --with-all-dependencies --no-scripts --no-interaction --no-progress
-      - name: Confirm patched dependencies
+        run: composer update 'symfony/*' 'twig/*' easycorp/easyadmin-bundle --with-all-dependencies --no-scripts --no-interaction --no-progress
+      - name: Validate patched lock
         working-directory: backend
         run: |
           composer validate --no-check-publish
           composer audit --no-dev
-      - name: Commit resolved lockfile to security branch
+          composer check-platform-reqs --no-dev
+      - name: Commit only on reconciliation branch
         run: |
           if ! git diff --quiet -- backend/composer.json backend/composer.lock; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add backend/composer.json backend/composer.lock
-            git commit -m "security: refresh Composer lockfile to patched dependencies"
-            git push origin HEAD:security/p1-checkout-hardening-20261013
+            git commit -m "security: refresh patched Composer lockfile for LWS"
+            git push origin HEAD:refs/heads/fix/lws-production-reconciliation-20261210
           fi
