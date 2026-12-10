@@ -50,7 +50,7 @@
         "twig/html-extra": "^3.31.1",
         "twig/intl-extra": "^3.31",
         "twig/twig": "^3.31.1",
-        "vich/uploader-bundle": "^2.9.2"
+        "vich/uploader-bundle": "^3.0.0"
     },
     "config": {
         "allow-plugins": {
