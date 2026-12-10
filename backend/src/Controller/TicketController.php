@@ -109,103 +109,13 @@ class TicketController extends AbstractController
     }
 
     #[Route('/{id<\\d+>}/reserver', name: 'ticket_buy')]
-    public function buy(
-        Request $request,
-        Ticket $item,
-        TicketRepository $ticketRepository,
-        MailService $mailService,
-        EntityManagerInterface $em,
-        ManagedAccountService $managedAccountService
-    ): Response {
-        $isMember = $this->getUser() !== null;
-        if (!$ticketRepository->isVisibleForUser($item, $isMember)) {
+    public function buy(Ticket $item, TicketRepository $ticketRepository): Response
+    {
+        if (!$ticketRepository->isVisibleForUser($item, $this->getUser() !== null)) {
             throw $this->createNotFoundException();
         }
-
-        if ($item->usesBilletweb()) {
-            return $this->redirectToRoute('ticket_show', ['id' => $item->getId()]);
-        }
-
-        $user = $this->getUser() instanceof User ? $this->getUser() : null;
-        $orderableUsers = $user instanceof User ? $managedAccountService->getOrderableUsers($user) : [];
-
-        $form = $this->createForm(TicketPurchaseType::class, null, [
-            'require_email' => $user === null,
-        ]);
-        $form->handleRequest($request);
-
-        if ($form->isSubmitted() && $form->isValid()) {
-            $data = (array) $form->getData();
-            $quantity = (int) ($data['quantity'] ?? 1);
-            $note = (string) ($data['note'] ?? '');
-
-            $available = (int) $item->getStock();
-            if ($available <= 0) {
-                $form->addError(new \Symfony\Component\Form\FormError('Plus de places disponibles.'));
-            } elseif ($quantity > $available) {
-                $form->addError(new \Symfony\Component\Form\FormError(sprintf('Stock insuffisant (disponible: %d).', $available)));
-            } else {
-                $orderUser = $user instanceof User ? $managedAccountService->resolveOrderUser($user, $request->request->get('beneficiary_user_id')) : null;
-                $to = $orderUser?->getUserIdentifier() ?: (string) ($data['email'] ?? '');
-
-                $unitPrice = (float) $item->getPrice();
-                $totalPrice = round($unitPrice * $quantity, 2);
-                $orderNumber = strtoupper(bin2hex(random_bytes(4)));
-
-                $item->setStock($available - $quantity);
-                $em->persist($item);
-
-                $order = new TicketOrder();
-                $order->setUser($orderUser);
-                $order->setTicket($item);
-                $order->setEmail($to !== '' ? $to : null);
-                $order->setQuantity($quantity);
-                $order->setUnitPrice($unitPrice);
-                $order->setTotalPrice($totalPrice);
-                $order->setNote($note !== '' ? $note : null);
-                $order->setCreatedAt(new \DateTime());
-                $em->persist($order);
-
-                $em->flush();
-
-                try {
-                    $mailService->send(
-                        to: $to,
-                        subject: sprintf('Recapitulatif de ta reservation %s', $orderNumber),
-                        template: 'email/ticket_order_recap.html.twig',
-                        context: [
-                            'user' => $orderUser,
-                            'order' => [
-                                'number' => $orderNumber,
-                                'orderedAt' => new \DateTimeImmutable(),
-                                'note' => $note,
-                                'lines' => [[
-                                    'title' => (string) $item->getTitle(),
-                                    'matchDate' => $item->getMatchDate(),
-                                    'opponent' => (string) $item->getOpponent(),
-                                    'quantity' => $quantity,
-                                    'unitPrice' => $unitPrice,
-                                    'totalPrice' => $totalPrice,
-                                ]],
-                                'total' => $totalPrice,
-                            ],
-                        ]
-                    );
-
-                    $this->addFlash('success', 'Ta reservation a bien ete prise en compte. Un email recapitulatif vient de t\'etre envoye.');
-                } catch (\Throwable) {
-                    $this->addFlash('warning', 'Reservation enregistree, mais l\'envoi de l\'email a echoue. Reessaie plus tard.');
-                }
-
-                return $this->redirectToRoute('ticket_show', ['id' => $item->getId()]);
-            }
-        }
-
-        return $this->render('ticket/buy.html.twig', [
-            'item' => $item,
-            'form' => $form->createView(),
-            'orderableUsers' => $orderableUsers,
-        ]);
+        // Never create a paid ticket or deduct stock from the legacy reservation form.
+        return $this->redirectToRoute('ticket_show', ['id' => $item->getId()], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/panier', name: 'ticket_cart')]
@@ -227,7 +137,12 @@ class TicketController extends AbstractController
             throw $this->createNotFoundException();
         }
 
-        $qty = (int) $request->request->get('quantity', 1);
+        $qty = $request->request->getInt('quantity', 1);
+        $existing = $cartService->getTicketCart($session)[(string) $item->getId()]['quantity'] ?? 0;
+        if ($item->usesBilletweb() || $qty < 1 || $qty > $item->getStock() - (int) $existing) {
+            $this->addFlash('warning', 'Réservation indisponible ou quantité supérieure aux places restantes.');
+            return $this->redirectToRoute('ticket_show', ['id' => $item->getId()]);
+        }
         $cartService->addTicket($session, $item->getId(), $qty);
 
         return $this->redirectToRoute('cart_index');
@@ -280,7 +195,7 @@ class TicketController extends AbstractController
             if (!$ticket) {
                 continue;
             }
-            if (!$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
+            if ($ticket->usesBilletweb() || !$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
                 $this->addFlash('danger', sprintf('La billetterie pour %s n\'est plus disponible.', $ticket->getOpponent()));
                 return $this->redirectToRoute('cart_index');
             }
@@ -400,7 +315,7 @@ class TicketController extends AbstractController
             if (!$ticket) {
                 continue;
             }
-            if (!$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
+            if ($ticket->usesBilletweb() || !$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
                 return new JsonResponse(['error' => 'ticket_unavailable', 'message' => 'Cette billetterie n\'est plus disponible.'], 400);
             }
             $qty = (int) $row['quantity'];
@@ -500,6 +415,19 @@ class TicketController extends AbstractController
         $checkout = $paymentCheckoutRepository->findOneBy(['sumupCheckoutId' => $checkoutId]);
         if (!$checkout || $checkout->getType() !== 'ticket') {
             return new JsonResponse(['error' => 'unknown_checkout', 'message' => 'Checkout inconnu.'], 404);
+        }
+
+        // Payment processing must belong to this checkout's original browser session.
+        $references = $request->hasPreviousSession() ? $request->getSession()->get('checkout_receipt_references', []) : [];
+        $reference = $checkout->getCheckoutReference();
+        $owner = $checkout->getUser();
+        $viewer = $this->getUser();
+        if (!is_array($references) || !$reference || !in_array($reference, $references, true)
+            || ($owner !== null && (!$viewer instanceof User || $owner->getId() !== $viewer->getId()))) {
+            return new JsonResponse(['error' => 'unknown_checkout', 'message' => 'Checkout inconnu.'], 404);
+        }
+        if ($checkout->getStatus() !== 'pending') {
+            return new JsonResponse(['error' => 'checkout_not_pending', 'message' => 'Paiement non disponible.'], 409);
         }
 
         $response = $sumupService->processCheckout($checkoutId, $paymentType, $personalDetails);

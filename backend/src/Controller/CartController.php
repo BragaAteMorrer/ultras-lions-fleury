@@ -270,7 +270,7 @@ class CartController extends AbstractController
             if (!$ticket) {
                 continue;
             }
-            if (!$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
+            if ($ticket->usesBilletweb() || !$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
                 $this->addFlash('danger', sprintf('La billetterie pour %s n\'est plus disponible.', $ticket->getOpponent()));
                 return $this->redirectToRoute('cart_index');
             }
@@ -513,7 +513,7 @@ class CartController extends AbstractController
             if (!$ticket) {
                 continue;
             }
-            if (!$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
+            if ($ticket->usesBilletweb() || !$ticketRepository->isVisibleForUser($ticket, $this->getUser() !== null)) {
                 $this->addFlash('danger', sprintf('La billetterie pour %s n\'est plus disponible.', $ticket->getOpponent()));
                 return $this->redirectToRoute('cart_index');
             }

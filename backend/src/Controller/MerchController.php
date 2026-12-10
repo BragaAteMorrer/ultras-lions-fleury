@@ -112,7 +112,18 @@ class MerchController extends AbstractController
         }
 
         $size = (string) $request->request->get('size', 'TU');
-        $qty = (int) $request->request->get('quantity', 1);
+        $qty = $request->request->getInt('quantity', 1);
+        $stock = $item->getStockForSize($size);
+        $alreadyInCart = 0;
+        foreach ($cartService->getMerchCart($session) as $row) {
+            if ((int) ($row['id'] ?? 0) === $item->getId() && ($row['size'] ?? '') === $size) {
+                $alreadyInCart += (int) ($row['quantity'] ?? 0);
+            }
+        }
+        if ($stock === null || $qty < 1 || $qty > $stock->getQuantity() - $alreadyInCart) {
+            $this->addFlash('warning', 'Taille indisponible ou quantité supérieure au stock restant.');
+            return $this->redirectToRoute('merch_show', ['id' => $item->getId()]);
+        }
         $cartService->addMerch($session, $item->getId(), $size, $qty);
 
         return $this->redirectToRoute('cart_index');
@@ -389,6 +400,19 @@ class MerchController extends AbstractController
         $checkout = $paymentCheckoutRepository->findOneBy(['sumupCheckoutId' => $checkoutId]);
         if (!$checkout || $checkout->getType() !== 'merch') {
             return new JsonResponse(['error' => 'unknown_checkout', 'message' => 'Checkout inconnu.'], 404);
+        }
+
+        // Payment processing must belong to this checkout's original browser session.
+        $references = $request->hasPreviousSession() ? $request->getSession()->get('checkout_receipt_references', []) : [];
+        $reference = $checkout->getCheckoutReference();
+        $owner = $checkout->getUser();
+        $viewer = $this->getUser();
+        if (!is_array($references) || !$reference || !in_array($reference, $references, true)
+            || ($owner !== null && (!$viewer instanceof User || $owner->getId() !== $viewer->getId()))) {
+            return new JsonResponse(['error' => 'unknown_checkout', 'message' => 'Checkout inconnu.'], 404);
+        }
+        if ($checkout->getStatus() !== 'pending') {
+            return new JsonResponse(['error' => 'checkout_not_pending', 'message' => 'Paiement non disponible.'], 409);
         }
 
         $response = $sumupService->processCheckout($checkoutId, $paymentType, $personalDetails);

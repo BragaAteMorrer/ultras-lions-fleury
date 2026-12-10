@@ -11,6 +11,10 @@
                     {{ 'profile_show.html.billetterie'|trans }}
                 {% elseif checkout.type == 'merch' %}
                     {{ 'profile_show.html.table_de_vente'|trans }}
+                {% elseif checkout.type == 'refreshment' %}
+                    Buvette
+                {% elseif checkout.type == 'free' %}
+                    Commande gratuite
                 {% elseif checkout.type == 'cash' %}
                     {{ 'profile_order.html.paiement_liquide'|trans }}
                 {% else %}
@@ -25,7 +29,7 @@
                 {% elseif checkout.status == 'failed' %}
                     {{ 'profile_order.html.refuse'|trans }}
                 {% else %}
-                    {{ checkout.status }}
+                    {{ checkout.statusLabel }}
                 {% endif %}
             </p>
             <p><strong>{{ 'profile_order.html.total'|trans }}</strong> {{ checkout.amount|number_format(2, ',', ' ') }} {{ checkout.currency }}</p>
@@ -37,7 +41,7 @@
                     SumUp
                 {% endif %}
             </p>
-            {% if checkout.type == 'cash' %}
+            {% if checkout.type == 'cash' and checkout.status == 'pending' %}
                 <div class="alert alert-warning mt-2">
                     {{ 'profile_order.html.paiement_a_regler_en_liquide_au_prochain_match'|trans }}
                 </div>
@@ -166,6 +170,13 @@
                         </table>
                     </div>
                 {% endif %}
+            {% endif %}
+            {% if refreshmentItems|default([]) is not empty %}
+                <h3 class="form-section-title mt-4">Précommandes buvette</h3>
+                <div class="table-responsive"><table class="table table-dark align-middle">
+                    <thead><tr><th>Produit</th><th>Quantité</th><th>Prix unitaire</th><th>Total</th></tr></thead>
+                    <tbody>{% for item in refreshmentItems %}<tr><td>{{ item.title }}</td><td>{{ item.quantity }}</td><td>{{ item.unit_price|number_format(2, ',', ' ') }} €</td><td>{{ item.total|number_format(2, ',', ' ') }} €</td></tr>{% endfor %}</tbody>
+                </table></div>
             {% endif %}
         </div>
     </div>

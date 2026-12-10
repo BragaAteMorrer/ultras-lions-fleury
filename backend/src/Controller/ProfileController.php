@@ -110,6 +110,7 @@ class ProfileController extends AbstractController
         $items = [];
         $ticketItems = [];
         $merchItems = [];
+        $refreshmentItems = [];
 
         if ($checkout->getType() === 'merch') {
             $ids = array_values(array_unique(array_filter(array_map(static fn ($i) => $i['merch_id'] ?? null, $lines))));
@@ -152,7 +153,7 @@ class ProfileController extends AbstractController
             $ticketItems = $items;
         } else {
             foreach ($lines as $row) {
-                $lineType = (string) ($row['type'] ?? '');
+                $lineType = (string) ($row['type'] ?? $checkout->getType());
                 if ($lineType === 'ticket') {
                     $ticketItems[] = [
                         'title' => $row['title'] ?? $this->translator->trans('profile_order.html.match'),
@@ -162,7 +163,14 @@ class ProfileController extends AbstractController
                         'unit_price' => (float) ($row['unit_price'] ?? 0),
                         'total' => (float) ($row['total'] ?? 0),
                     ];
-                } else {
+                } elseif ($lineType === 'refreshment') {
+                    $refreshmentItems[] = [
+                        'title' => $row['title'] ?? 'Produit buvette',
+                        'quantity' => (int) ($row['quantity'] ?? 1),
+                        'unit_price' => (float) ($row['unit_price'] ?? 0),
+                        'total' => (float) ($row['total'] ?? 0),
+                    ];
+                } elseif ($lineType === 'merch') {
                     $merchItems[] = [
                         'title' => $row['title'] ?? $this->translator->trans('profile_order.html.product'),
                         'size' => $row['size'] ?? 'TU',
@@ -179,6 +187,7 @@ class ProfileController extends AbstractController
             'items' => $items,
             'ticketItems' => $ticketItems,
             'merchItems' => $merchItems,
+            'refreshmentItems' => $refreshmentItems,
         ]);
     }
 
