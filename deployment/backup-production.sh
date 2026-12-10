@@ -15,7 +15,16 @@ work=""
 cleanup() { if [ -n "$work" ] && [ -d "$work" ]; then rm -rf "$work"; fi; rmdir "$root/backup.lock"; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
-work=$(mktemp -d "$backup/.partial.XXXXXXXX")
+# LWS restricted shells do not provide mktemp. Reserve an exclusive
+# directory under the private backup root; never reuse an existing path.
+for ((attempt=0; attempt<16; attempt++)); do
+    proposed="$backup/.partial.$.$RANDOM$RANDOM"
+    if mkdir -m 700 "$proposed" 2>/dev/null; then
+        work="$proposed"
+        break
+    fi
+done
+[[ -n "$work" ]] || { echo 'Cannot create private backup directory' >&2; exit 1; }
 db=$(APP_ENV=prod APP_DEBUG=0 "$php" "$root/backup-db-config.php" "$live/backend" "$work/client.cnf")
 dump="${LWS_DUMP_BIN:-$(command -v mariadb-dump || command -v mysqldump)}"
 "$dump" --defaults-file="$work/client.cnf" --single-transaction --quick --skip-lock-tables --hex-blob "$db" > "$work/database.sql"
@@ -27,6 +36,6 @@ tar --exclude='backend/var/cache' --exclude='backend/var/log' -czf "$work/site.t
 tar -tzf "$work/site.tar.gz" >/dev/null
 (cd "$work" && sha256sum database.sql.gz site.tar.gz > SHA256SUMS && sha256sum -c SHA256SUMS)
 printf 'Created at %s; restore test still required.\n' "$(date)" > "$work/INFO"
-dest="$backup/snapshot-$(date +%Y%m%d-%H%M%S)-${work##*.}"
+dest="$backup/snapshot-$(date +%Y%m%d-%H%M%S)-${work##*/.partial.}"
 mv "$work" "$dest"
 printf 'Backup saved: %s\n' "$dest"

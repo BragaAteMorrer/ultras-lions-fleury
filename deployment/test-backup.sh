@@ -28,6 +28,9 @@ first="$1"; shift
 exec "$REAL_TEST_DUMP" "$first" --skip-ssl "$@"
 DUMP
 chmod 700 "$LWS_DUMP_BIN"
+# Make accidental reliance on mktemp fail even on full Linux runners.
+mktemp() { echo 'mktemp unavailable in restricted shell' >&2; return 127; }
+export -f mktemp
 bash deployment/backup-production.sh --confirm-backup
 snap=("$LWS_BACKUP_ROOT"/snapshot-*)
 [ "${#snap[@]}" -eq 1 ]

@@ -47,7 +47,8 @@ sync_dir() {
     mkdir -p "$to/$p" || return 1
     if [[ -d "$from/$p" ]]; then rsync "${args[@]}" "$from/$p/" "$to/$p/"; else
         local empty
-        empty=$(mktemp -d "$root/activation.lock/empty.XXXXXX") || return 1
+        empty="$root/activation.lock/empty"
+        mkdir -m 700 "$empty" || return 1
         if ! rsync "${args[@]}" "$empty/" "$to/$p/"; then rmdir "$empty"; return 1; fi
         rmdir "$empty" || return 1
     fi
