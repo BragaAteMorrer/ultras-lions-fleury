@@ -1,0 +1,102 @@
+name: Build approved LWS release
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lws-production-release
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root-test
+          MARIADB_DATABASE: ultras_functional_test
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: test
+      APP_SECRET: isolated-ci-only
+      DATABASE_URL: mysql://root:root-test@127.0.0.1:3306/ultras_functional?serverVersion=mariadb-10.11.0&charset=utf8mb4
+      MAILER_DSN: "null://null"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, intl, mbstring, gd, dom, zip
+          coverage: none
+      - run: composer validate --no-check-publish
+      - run: composer install --no-interaction --prefer-dist --no-progress --no-scripts
+      - run: composer audit --no-dev
+      - run: find src tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: php bin/console doctrine:schema:create --env=test --no-interaction
+      - run: vendor/bin/phpunit --colors=never
+      - name: Validate migrations independently
+        env:
+          DATABASE_URL: mysql://root:root-test@127.0.0.1:3306/ultras_migrations?serverVersion=mariadb-10.11.0&charset=utf8mb4
+        run: |
+          php bin/console doctrine:database:create --env=test --no-interaction
+          php bin/console doctrine:migrations:migrate --env=test --no-interaction
+  package:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, intl, mbstring, gd, dom, zip
+          coverage: none
+      - name: Install locked production dependencies
+        working-directory: backend
+        run: |
+          composer install --no-dev --no-interaction --prefer-dist --no-progress --no-scripts
+          composer check-platform-reqs --no-dev
+          composer audit --no-dev
+      - name: Package explicit application paths only
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          git archive "$GITHUB_SHA" backend/assets backend/bin backend/config backend/migrations backend/public/index.php backend/public/.htaccess backend/src backend/templates backend/translations backend/composer.json backend/composer.lock backend/importmap.php backend/symfony.lock | tar -xf - -C release
+          cp -a backend/vendor release/backend/vendor
+          if find release -type l -print -quit | grep -q .; then echo "Unexpected symlinks"; exit 1; fi
+          if find release/backend -type f \( -name '.env*' -o -name '*.sql' -o -name '*.sql.gz' -o -name '*.dump' -o -name 'prod.decrypt.private.php' \) -not -path '*/vendor/*' -print -quit | grep -q .; then echo "Unexpected configuration or database dump"; exit 1; fi
+          printf '%s\n' "$GITHUB_SHA" > release/REVISION
+          tar -czf ultras-lions-production.tar.gz -C release .
+          sha256sum ultras-lions-production.tar.gz > ultras-lions-production.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lws-release
+          path: |
+            ultras-lions-production.tar.gz
+            ultras-lions-production.tar.gz.sha256
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: lws-release
+      - name: Publish explicitly approved, tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha256sum -c ultras-lions-production.tar.gz.sha256
+          gh release create "production-$GITHUB_SHA" ultras-lions-production.tar.gz ultras-lions-production.tar.gz.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Production candidate $GITHUB_SHA" --notes "Tested candidate; staging only on LWS until activation is approved." --latest
