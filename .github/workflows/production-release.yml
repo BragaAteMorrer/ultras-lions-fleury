@@ -1,6 +1,8 @@
 name: Build approved LWS release
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
   pull_request:
     paths:
       - 'deployment/**'
@@ -8,7 +10,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: lws-production-release
+  group: lws-production-release-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   staging-test:
@@ -124,7 +126,7 @@ jobs:
           if-no-files-found: error
   publish:
     needs: package
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -132,10 +134,14 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: lws-release
-      - name: Publish explicitly approved, tested commit
+      - name: Publish tested main commit for private staging
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           sha256sum -c ultras-lions-production.tar.gz.sha256
+          if gh release view "production-$GITHUB_SHA" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already published; not replacing assets."
+            exit 0
+          fi
           gh release create "production-$GITHUB_SHA" ultras-lions-production.tar.gz ultras-lions-production.tar.gz.sha256 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Production candidate $GITHUB_SHA" --notes "Tested candidate; staging only on LWS until activation is approved." --latest
