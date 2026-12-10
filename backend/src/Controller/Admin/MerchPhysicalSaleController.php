@@ -72,7 +72,7 @@ class MerchPhysicalSaleController extends AbstractController
                 $form->addError(new FormError('Le SKU SumUp saisi ne correspond pas au stock trouve.'));
             }
 
-            if ($stock instanceof \App\Entity\MerchStock) {
+            if ($stock instanceof \App\Entity\MerchStock && $form->isValid()) {
                 try {
                     $order = $this->physicalSaleManager->recordSale(
                         merch: $stock->getMerch(),

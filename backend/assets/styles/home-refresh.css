@@ -1,0 +1,14 @@
+.home-section-intro{max-width:65ch;color:#e0e0e0;margin-bottom:1.5rem}
+.home-empty{padding:1.5rem;border:1px solid #474747;border-radius:.65rem;background:#1a1a1a;color:#ddd}
+.home-match-status{color:#ffd27f;font-weight:600}
+.home-merch-card{overflow:hidden;text-decoration:none}
+.home-merch-card .card-img-top,.home-merch-placeholder{aspect-ratio:4/3;width:100%;object-fit:contain;background:#151515}
+.home-merch-placeholder{display:grid;place-items:center;font-size:3rem;font-weight:900;color:#777}
+.home-merch-footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.5rem}
+.home-merch-footer strong{font-size:1.35rem}
+.home-merch-footer span{font-size:.875rem}
+.home-join{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:2rem;align-items:center;border:1px solid #4d3336;border-left:4px solid #dc3545;background:#181818;border-radius:.75rem;padding:clamp(1.25rem,4vw,3rem)}
+.home-eyebrow{font-size:.8rem;color:#ff9b9b;letter-spacing:.1em;font-weight:700}
+.home-join-actions{display:grid;gap:.75rem}
+.home-join-actions .btn{white-space:normal}
+@media(max-width:767px){.home-join{grid-template-columns:1fr;gap:1rem}.section-heading-row{flex-wrap:wrap;gap:.75rem}.home-hero .merch-hero-actions{flex-wrap:wrap}}

@@ -186,4 +186,18 @@ class DonationRepository extends ServiceEntityRepository
             'revenue' => (float) ($row['revenue'] ?? 0),
         ], $rows);
     }
+    /** @return Donation[] */
+    public function findTopPaidInPeriod(\DateTimeImmutable $from, \DateTimeImmutable $to, int $limit = 5): array
+    {
+        return $this->createQueryBuilder('donation')
+            ->andWhere('donation.status = :status')
+            ->andWhere('donation.paidAt BETWEEN :from AND :to')
+            ->setParameter('status', Donation::STATUS_PAID)
+            ->setParameter('from', $from, Types::DATETIME_IMMUTABLE)
+            ->setParameter('to', $to, Types::DATETIME_IMMUTABLE)
+            ->orderBy('donation.amount', 'DESC')
+            ->addOrderBy('donation.id', 'DESC')
+            ->setMaxResults($limit)
+            ->getQuery()->getResult();
+    }
 }

@@ -2,6 +2,10 @@
 
 {% block title %}{{ 'home_index.html.ultras_lions_i_fc_fleury_91'|trans }}{% endblock %}
 
+{% block meta_description %}Actualités, prochains matchs du FC Fleury 91, table de vente et adhésion aux Ultras Lions. Retrouve la vie du groupe et soutiens la tribune.{% endblock %}
+
+{% block stylesheets %}<link rel="stylesheet" href="{{ asset('styles/home-refresh.css') }}">{% endblock %}
+
 {% block body %}
 
 <section class="hero home-hero">
@@ -14,7 +18,62 @@
         <div class="merch-hero-actions mt-4">
             <a href="{{ path('merch_index') }}" class="btn-ul">{{ 'components_navbar.html.table_de_vente'|trans }}</a>
             <a href="{{ path('ticket_index') }}" class="btn btn-outline-light">{{ 'components_navbar.html.billetterie'|trans }}</a>
+            <a href="#se-carter" class="btn btn-outline-light">Rejoindre le groupe</a>
             <a href="{{ path('donation_index') }}" class="btn btn-outline-warning">{{ 'components_navbar.html.dons'|trans }}</a>
+        </div>
+    </div>
+</section>
+
+{# ------------------------------
+   BILLETTERIE (3 PROCHAINS MATCHS)
+   ------------------------------ #}
+<section class="section next-event">
+    <div class="container">
+        <div class="section-heading-row"><h2 class="section-title">Prochains matchs</h2><a href="{{ path('ticket_index') }}" class="section-link">Toute la billetterie</a></div>
+
+        <div class="row g-4">
+            {% for ticket in tickets %}
+                            {% set isAway = ticket.matchLocation|default('')|lower|trim == 'exterieur'
+                                or (ticket.matchLocation is empty and ticket.category and ticket.category.slug == 'ext') %}
+                            {% set matchLabel = isAway
+                                ? ticket.opponent ~ ' vs FC Fleury'
+                                : 'FC Fleury vs ' ~ ticket.opponent %}
+                <div class="col-md-4">
+                    <a href="{{ path('ticket_show', { id: ticket.id }) }}" class="card h-100">
+                        {% if ticket.image %}
+                            {% include 'components/media.html.twig' with { media: ticket.image, class: 'card-img-top', alt: ticket.title } %}
+                        {% endif %}
+
+                        <div class="card-body">
+                            <h3 class="card-title">{{ ticket.matchLabel }}</h3>
+                            {% if ticket.matchLocation %}
+                                <span class="badge bg-secondary text-uppercase mb-2">
+                                    {{ ticket.matchLocation == 'domicile' ? 'Domicile' : 'Extérieur' }}
+                                </span>
+                            {% endif %}
+                            <p class="card-text">
+                                {{ ticket.matchDate|date('d/m/Y H:i') }}
+                                {% if ticket.venue %} - {{ ticket.venue }}{% endif %}
+                            </p>
+                            {% if not ticket.isAvailableForUser(viewerIsMember) %}
+                                <p class="home-match-status">Réservation non ouverte pour ton compte</p>
+                            {% elseif not ticket.usesBilletweb and ticket.stock <= 0 %}
+                                <p class="home-match-status">Complet</p>
+                            {% elseif ticket.usesBilletweb %}
+                                <p class="card-text fw-bold">Billetterie Billetweb</p>
+                            {% else %}
+                                <p class="card-text fw-bold">{{ ticket.price|number_format(2, ',', ' ') }} €</p>
+                            {% endif %}
+                        </div>
+                    </a>
+                </div>
+            {% else %}
+                <div class="col-12"><div class="home-empty">Les prochaines rencontres seront annoncées ici. Retrouve les informations dans nos actualités.</div></div>
+            {% endfor %}
+        </div>
+
+        <div class="mt-3">
+            <a href="{{ path('ticket_index') }}" class="btn-ul">{{ 'ticket_list.html.billetterie_ultras_lions'|trans }}</a>
         </div>
     </div>
 </section>
@@ -24,7 +83,7 @@
    ------------------------------ #}
 <section class="section latest-news">
     <div class="container">
-        <h2 class="section-title">{{ 'home_index.html.dernieres_actualites'|trans }}</h2>
+        <div class="section-heading-row"><h2 class="section-title">{{ 'home_index.html.dernieres_actualites'|trans }}</h2><a href="{{ path('post_index') }}" class="section-link">Toutes les actualités</a></div>
 
         <div class="row g-4">
             {% for entry in latest_items %}
@@ -40,7 +99,7 @@
                             <div class="card-body">
                                 <span class="badge bg-danger text-uppercase mb-2">Article</span>
                                 <h3 class="card-title">{{ item.title }}</h3>
-                                <p class="card-text">{{ item.content|striptags|slice(0,120) ~ '...' }}</p>
+                                <p class="card-text">{{ item.content|striptags|u.truncate(120, '…') }}</p>
                             </div>
 
                         </a>
@@ -72,52 +131,33 @@
     </div>
 </section>
 
-{# ------------------------------
-   BILLETTERIE (3 PROCHAINS MATCHS)
-   ------------------------------ #}
-<section class="section next-event">
+<section class="section home-collection" id="collection">
     <div class="container">
-        <h2 class="section-title">{{ 'components_navbar.html.billetterie'|trans }}</h2>
-
+        <div class="section-heading-row">
+            <h2 class="section-title">La table de vente</h2>
+            <a href="{{ path('merch_index') }}" class="section-link">Toute la collection</a>
+        </div>
+        <p class="home-section-intro">Porte les couleurs de la tribune. Découvre les dernières pièces et les exclusivités réservées aux membres.</p>
         <div class="row g-4">
-            {% for ticket in tickets %}
-                            {% set isAway = ticket.matchLocation|default('')|lower|trim == 'exterieur'
-                                or (ticket.matchLocation is empty and ticket.category and ticket.category.slug == 'ext') %}
-                            {% set matchLabel = isAway
-                                ? ticket.opponent ~ ' vs FC Fleury'
-                                : 'FC Fleury vs ' ~ ticket.opponent %}
-                <div class="col-md-4">
-                    <a href="{{ path('ticket_show', { id: ticket.id }) }}" class="card h-100">
-                        {% if ticket.image %}
-                            {% include 'components/media.html.twig' with { media: ticket.image, class: 'card-img-top', alt: ticket.title } %}
-                        {% endif %}
-
+            {% for product in merch %}
+                {% set cover = product.image ?: (product.media|first) %}
+                <div class="col-sm-6 col-lg-4">
+                    <a class="card home-merch-card h-100" href="{{ path('merch_show', { id: product.id }) }}">
+                        {% if cover %}{% include 'components/media.html.twig' with {media: cover, class: 'card-img-top', alt: product.title, preload: 'none'} %}
+                        {% else %}<div class="home-merch-placeholder" aria-hidden="true">UL</div>{% endif %}
                         <div class="card-body">
-                            <h3 class="card-title">{{ matchLabel }}</h3>
-                            {% if ticket.matchLocation %}
-                                <span class="badge bg-secondary text-uppercase mb-2">
-                                    {{ ticket.matchLocation == 'domicile' ? 'Domicile' : 'Extérieur' }}
-                                </span>
-                            {% endif %}
-                            <p class="card-text">
-                                {{ ticket.matchDate|date('d/m/Y H:i') }}
-                                {% if ticket.venue %} - {{ ticket.venue }}{% endif %}
-                            </p>
-                            {% if ticket.usesBilletweb %}
-                                <p class="card-text fw-bold">Billetterie Billetweb</p>
-                            {% else %}
-                                <p class="card-text fw-bold">{{ ticket.price|number_format(2, ',', ' ') }} €</p>
-                            {% endif %}
+                            {% if product.audience == 'members' %}<span class="badge bg-danger mb-2">Exclusivité membres</span>{% endif %}
+                            <h3 class="card-title">{{ product.title }}</h3>
+                            <div class="home-merch-footer">
+                                <strong>{{ product.getPriceForUser(viewerIsMember or product.audience == 'members')|number_format(2, ',', ' ') }} €</strong>
+                                <span>{{ not product.canPurchase(viewerIsMember) ? 'Découvrir' : (product.totalStock > 0 ? 'Voir le produit' : 'Indisponible') }}</span>
+                            </div>
                         </div>
                     </a>
                 </div>
             {% else %}
-                <p>{{ 'home_index.html.aucun_evenement_prevu'|trans }}</p>
+                <div class="col-12"><div class="home-empty">De nouvelles pièces seront bientôt présentées ici.</div></div>
             {% endfor %}
-        </div>
-
-        <div class="mt-3">
-            <a href="{{ path('ticket_index') }}" class="btn-ul">{{ 'ticket_list.html.billetterie_ultras_lions'|trans }}</a>
         </div>
     </div>
 </section>
@@ -183,24 +223,29 @@
 {# ------------------------------
    LE GROUPE
    ------------------------------ #}
-<section class="section about-group">
+<section class="section about-group" id="se-carter">
     <div class="container">
-        <h2 class="section-title">{{ 'components_navbar.html.se_carter'|trans }}</h2>
-
-        {% if group %}
-            <div class="group-section" id="se-carter">
-                {% set seCarterText = (group and group.seCarterText) ? group.seCarterText : 'Passe � la table de vente les jours de match, r�cup�re ton code, puis inscris-toi pour acc�der � l�espace membres.' %}
-                <div class="rich-content">
+        <div class="home-join">
+            <div>
+                <span class="home-eyebrow">LA TRIBUNE, C'EST NOUS</span>
+                <h2 class="section-title">Rejoindre les Ultras Lions</h2>
                 {% if group and group.seCarterText %}
-                    {{ seCarterText|raw }}
+                    <div class="rich-content">{{ group.seCarterText|raw }}</div>
                 {% else %}
-                    {{ seCarterText|nl2br }}
+                    <p>Passe à la table de vente les jours de match, récupère ton code d'invitation et inscris-toi pour accéder à l'espace membres.</p>
                 {% endif %}
             </div>
-            {% else %}
-                <p>{{ 'home_index.html.aucune_information_de_groupe_na_encore_ete_ajoutee'|trans }}</p>
-            {% endif %}
+            <div class="home-join-actions">
+                {% if not app.user %}
+                    <a class="btn btn-danger" href="{{ path('invitation_check') }}">J'ai un code d'invitation</a>
+                    <a class="btn btn-outline-light" href="{{ path('app_login') }}">Déjà membre ? Se connecter</a>
+                {% else %}
+                    <a class="btn btn-danger" href="{{ path('merch_index') }}">Accéder à la table de vente</a>
+                {% endif %}
+                <a class="btn btn-outline-light" href="{{ path('group_index') }}">Découvrir le groupe</a>
+            </div>
         </div>
+    </div>
 </section>
 
 {% endblock %}

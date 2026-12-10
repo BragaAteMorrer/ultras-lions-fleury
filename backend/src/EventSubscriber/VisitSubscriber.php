@@ -25,6 +25,9 @@ class VisitSubscriber implements EventSubscriberInterface
 
         $request = $event->getRequest();
         $path = $request->getPathInfo();
+        if (!$request->isMethod('GET')) {
+            return;
+        }
 
         // ignore admin
         if ($this->shouldSkipPath($path)) {
@@ -34,7 +37,7 @@ class VisitSubscriber implements EventSubscriberInterface
         $request->attributes->set('_track_visit', [
             'visitedAt' => new \DateTimeImmutable(),
             'page' => $path,
-            'ip' => $request->getClientIp() ?? 'unknown',
+            'ip' => null,
         ]);
     }
 
@@ -45,13 +48,17 @@ class VisitSubscriber implements EventSubscriberInterface
         }
 
         $data = $event->getRequest()->attributes->get('_track_visit');
-        if (!is_array($data)) {
+        if (!is_array($data) || $event->getResponse()->getStatusCode() !== 200 || !str_contains((string) $event->getResponse()->headers->get('Content-Type'), 'text/html')) {
             return;
         }
 
         $visit = new Visit();
         $visit->setVisitedAt($data['visitedAt']);
-        $visit->setPage($data['page']);
+        $route = $event->getRequest()->attributes->get('_route');
+        if (!is_string($route) || !in_array($route, ['home', 'post_index', 'post_show', 'merch_index', 'merch_show', 'ticket_index', 'ticket_show', 'gallery_index', 'gallery_show', 'group_index', 'gadget_index', 'donation_index'], true)) {
+            return;
+        }
+        $visit->setPage($route);
         $visit->setIp($data['ip']);
 
         $this->em->persist($visit);
