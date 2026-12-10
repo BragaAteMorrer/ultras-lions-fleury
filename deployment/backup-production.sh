@@ -17,7 +17,7 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 work=$(mktemp -d "$backup/.partial.XXXXXXXX")
 db=$(APP_ENV=prod APP_DEBUG=0 "$php" "$root/backup-db-config.php" "$live/backend" "$work/client.cnf")
-dump=$(command -v mariadb-dump || command -v mysqldump)
+dump="${LWS_DUMP_BIN:-$(command -v mariadb-dump || command -v mysqldump)}"
 "$dump" --defaults-file="$work/client.cnf" --single-transaction --quick --skip-lock-tables --hex-blob "$db" > "$work/database.sql"
 test -s "$work/database.sql"
 rm -f "$work/client.cnf"

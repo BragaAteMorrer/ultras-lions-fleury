@@ -17,6 +17,17 @@ touch "$LWS_LIVE_ROOT/.htaccess"
 export MYSQL_PWD=root-test
 mariadb --protocol=tcp -h127.0.0.1 -uroot fixture -e "CREATE TABLE backup_probe (id INT PRIMARY KEY, label VARCHAR(100)) ENGINE=InnoDB; INSERT INTO backup_probe VALUES (1,'restore-me'); CREATE DATABASE fixture_restore;"
 unset MYSQL_PWD
+# The disposable loopback MariaDB container has no TLS certificates.
+# Disable TLS only for this CI fixture, never for the production dump.
+export REAL_TEST_DUMP="$(command -v mariadb-dump)"
+export LWS_DUMP_BIN="$tmp/fixture-dump"
+cat > "$LWS_DUMP_BIN" <<'DUMP'
+#!/usr/bin/env bash
+set -eu
+first="$1"; shift
+exec "$REAL_TEST_DUMP" "$first" --skip-ssl "$@"
+DUMP
+chmod 700 "$LWS_DUMP_BIN"
 bash deployment/backup-production.sh --confirm-backup
 snap=("$LWS_BACKUP_ROOT"/snapshot-*)
 [ "${#snap[@]}" -eq 1 ]
