@@ -118,7 +118,7 @@ jobs:
           printf '%s\n' "$GITHUB_SHA" > release/REVISION
           tar -czf ultras-lions-production.tar.gz -C release .
           sha256sum ultras-lions-production.tar.gz > ultras-lions-production.tar.gz.sha256
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: lws-release
           path: |
