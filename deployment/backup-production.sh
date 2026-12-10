@@ -3,21 +3,22 @@
 set -euo pipefail
 umask 077
 export PATH=/usr/local/bin:/usr/bin:/bin
-root=/home/deployment
-live=/home/htdocs
-backup=/home/backups
-php=/usr/base/opt/php8.4/bin/php
+root="${LWS_DEPLOY_ROOT:-/home/deployment}"
+live="${LWS_LIVE_ROOT:-/home/htdocs}"
+backup="${LWS_BACKUP_ROOT:-/home/backups}"
+php="${LWS_PHP_BIN:-/usr/base/opt/php8.4/bin/php}"
 [[ "${1:-}" == "--confirm-backup" ]] || { echo "Usage: backup-production.sh --confirm-backup"; exit 2; }
 [ -d "$backup" ] && [ -d "$root" ] && [ -f "$live/backend/.env" ]
 [ -x "$php" ]
 if ! mkdir "$root/backup.lock" 2>/dev/null; then echo 'Backup locked' >&2; exit 1; fi
-work=$(mktemp -d "$backup/.partial.XXXXXXXX")
-cleanup() { rm -f "$work/client.cnf"; if [ -d "$work" ]; then rm -rf "$work"; fi; rmdir "$root/backup.lock"; }
+work=""
+cleanup() { if [ -n "$work" ] && [ -d "$work" ]; then rm -rf "$work"; fi; rmdir "$root/backup.lock"; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
+work=$(mktemp -d "$backup/.partial.XXXXXXXX")
 db=$(APP_ENV=prod APP_DEBUG=0 "$php" "$root/backup-db-config.php" "$live/backend" "$work/client.cnf")
 dump=$(command -v mariadb-dump || command -v mysqldump)
-"$dump" --defaults-extra-file="$work/client.cnf" --single-transaction --quick --skip-lock-tables --hex-blob --databases "$db" > "$work/database.sql"
+"$dump" --defaults-file="$work/client.cnf" --single-transaction --quick --skip-lock-tables --hex-blob "$db" > "$work/database.sql"
 test -s "$work/database.sql"
 rm -f "$work/client.cnf"
 gzip "$work/database.sql"
