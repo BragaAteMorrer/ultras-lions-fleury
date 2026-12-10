@@ -1,0 +1,33 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Administration — Suivi des envois{% endblock %}
+{% block admin_title %}Suivi des envois{% endblock %}
+{% block body %}
+<div class="admin-dashboard">
+    <section class="admin-panel">
+        <h2 class="h5">Récapitulatifs des commandes</h2>
+        <div class="admin-shortcuts-grid">
+            {% for state, label in {'pending':'À envoyer','sending':'En cours / interrompu','sent':'Transmis au serveur SMTP','uncertain':'À vérifier'} %}
+                <article class="admin-stat-card"><span class="admin-stat-label">{{ label }}</span><strong class="admin-stat-value">{{ checkoutCounts[state] }}</strong></article>
+            {% endfor %}
+        </div>
+    </section>
+    <section class="admin-panel">
+        <h2 class="h5">Rapports buvette</h2>
+        <div class="admin-shortcuts-grid">
+            {% for state, label in {'pending':'À envoyer','sending':'En cours / interrompu','sent':'Transmis au serveur SMTP','uncertain':'À vérifier'} %}
+                <article class="admin-stat-card"><span class="admin-stat-label">{{ label }}</span><strong class="admin-stat-value">{{ reportCounts[state] }}</strong></article>
+            {% endfor %}
+        </div>
+        <a class="btn btn-outline-light btn-sm mt-3" href="{{ path('custom_admin_crud_index', {resource: 'buvette-rapports'}) }}">Ouvrir les rapports</a>
+    </section>
+    <section class="admin-panel">
+        <h2 class="h5">Envois nécessitant une vérification</h2>
+        <p>Un envoi incertain ne doit pas être relancé sans vérifier le journal du fournisseur de messagerie. Un message accepté par SMTP n'est pas forcément arrivé en boîte de réception. Ce tableau ne déclenche aucun nouvel envoi.</p>
+        <div class="table-responsive"><table class="table table-dark align-middle">
+        <thead><tr><th>Commande</th><th>État</th><th>Tentatives</th><th>Dernier essai</th></tr></thead>
+        <tbody>{% for job in jobs %}<tr><td>#{{ job.checkout.id }}</td><td>{{ job.status == 'uncertain' ? 'Incertain' : 'En cours / interrompu' }}</td><td>{{ job.attempts }}</td><td>{{ job.startedAt ? job.startedAt|date('d/m/Y H:i') : '—' }}</td></tr>{% else %}<tr><td colspan="4">Aucun envoi à vérifier.</td></tr>{% endfor %}</tbody>
+        </table></div>
+        <p class="small text-white-50">50 envois les plus récents au maximum.</p>
+    </section>
+</div>
+{% endblock %}
