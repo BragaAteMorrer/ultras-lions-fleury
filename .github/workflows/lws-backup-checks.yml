@@ -1,0 +1,36 @@
+name: LWS backup script checks
+on:
+  pull_request:
+    paths:
+      - 'deployment/backup*'
+      - 'deployment/test-backup.sh'
+      - 'deployment/plan-activation.sh'
+      - '.github/workflows/lws-backup-checks.yml'
+permissions:
+  contents: read
+jobs:
+  backup-restore:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root-test
+          MARIADB_DATABASE: fixture
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=10s --health-timeout=5s --health-retries=10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, intl, mbstring, gd, dom, zip
+          coverage: none
+      - run: bash -n deployment/backup-production.sh && bash -n deployment/plan-activation.sh && bash -n deployment/test-backup.sh
+      - run: php -l deployment/backup-db-config.php
+      - run: composer install --working-dir=backend --no-interaction --no-scripts --prefer-dist --no-progress
+      - run: sudo apt-get update -qq && sudo apt-get install -y mariadb-client
+      - run: bash deployment/test-backup.sh
