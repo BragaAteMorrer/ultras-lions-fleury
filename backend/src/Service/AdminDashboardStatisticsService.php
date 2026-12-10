@@ -167,6 +167,7 @@ class AdminDashboardStatisticsService
                 'label' => $period['label'],
                 'comparison' => $period['comparisonLabel'],
             ],
+            'finance' => $this->paymentCheckoutRepository->financialSummary($period['start'], $period['end']),
             'kpis' => [
                 [
                     'label' => 'Visites',
@@ -175,11 +176,11 @@ class AdminDashboardStatisticsService
                     'help' => 'Trafic mesuré sur la période.',
                 ],
                 [
-                    'label' => 'CA',
+                    'label' => 'Montants commandés',
                     'value' => $revenueCurrent,
                     'formatted' => $this->money($revenueCurrent),
                     'trend' => $this->buildTrend($revenueCurrent, $revenuePrevious),
-                    'help' => 'Boutique et billetterie réelles.',
+                    'help' => 'Montants des commandes boutique et billetterie, payées ou non.',
                 ],
                 [
                     'label' => 'Dons',
@@ -201,16 +202,16 @@ class AdminDashboardStatisticsService
                     'help' => 'Commandes merch et billet.',
                 ],
                 [
-                    'label' => 'Billets vendus',
+                    'label' => 'Billets commandés',
                     'value' => $ticketQuantityCurrent,
                     'trend' => $this->buildTrend($ticketQuantityCurrent, $ticketQuantityPrevious),
                     'help' => 'Quantité réellement commandée.',
                 ],
                 [
-                    'label' => 'Produits vendus',
+                    'label' => 'Produits commandés',
                     'value' => $merchQuantityCurrent,
                     'trend' => $this->buildTrend($merchQuantityCurrent, $merchQuantityPrevious),
-                    'help' => 'Quantité merch réellement vendue.',
+                    'help' => 'Quantité merch commandée.',
                 ],
                 [
                     'label' => 'Utilisateurs',
@@ -255,12 +256,12 @@ class AdminDashboardStatisticsService
                     'max' => $this->maxSeriesValue($visitSeries),
                 ],
                 'revenue' => [
-                    'label' => 'Chiffre d\'affaires',
+                    'label' => 'Montants commandés',
                     'series' => $revenueSeries,
                     'max' => $this->maxSeriesValue($revenueSeries),
                 ],
                 'fundraising' => [
-                    'label' => 'CA + dons',
+                    'label' => 'Commandes + dons reçus',
                     'series' => $fundraisingSeries,
                     'max' => $this->maxSeriesValue($fundraisingSeries),
                 ],
