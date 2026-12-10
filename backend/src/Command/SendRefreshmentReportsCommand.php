@@ -47,20 +47,16 @@ final class SendRefreshmentReportsCommand extends Command
             $tickets = $this->entityManager->getRepository(TicketOrder::class)->findBy(['ticket' => $match, 'paid' => true]);
             $ticketQuantity = array_sum(array_map(static fn (TicketOrder $row): int => $row->getQuantity(), $tickets));
             $orders = $this->entityManager->getRepository(RefreshmentOrder::class)->findBy(['ticket' => $match, 'status' => 'confirmed']);
-            $summary = [];
-            foreach ($orders as $order) {
-                $product = $order->getProduct();
-                if (!$product) { continue; }
-                $id = $product->getId();
-                $summary[$id] ??= ['name' => $product->getName(), 'quantity' => 0];
-                $summary[$id]['quantity'] += $order->getQuantity();
-            }
+            $details = (new \App\Service\PaidRefreshmentReportBuilder())->build($orders);
+            $summary = $details['refreshments'];
+            $customerOrders = $details['customerOrders'];
             // Persist an immutable snapshot and the intent BEFORE contacting SMTP.
             // An interrupted 'sending' remains pending manual reconciliation: never
             // retry blindly because SMTP acknowledgement can be lost after delivery.
             $snapshot = [
                 'ticketQuantity' => $ticketQuantity,
-                'refreshments' => array_values($summary),
+                'refreshments' => $summary,
+                'customerOrders' => $customerOrders,
                 'recipient' => $report->getRecipient(),
                 'matchId' => $match->getId(),
             ];
@@ -72,7 +68,7 @@ final class SendRefreshmentReportsCommand extends Command
                     $snapshot['recipient'],
                     'Recapitulatif billets et buvette - '.$match->getMatchLabel(),
                     'email/refreshment_report.html.twig',
-                    ['match' => $match, 'ticketQuantity' => $snapshot['ticketQuantity'], 'refreshments' => $snapshot['refreshments']]
+                    ['match' => $match, 'ticketQuantity' => $snapshot['ticketQuantity'], 'refreshments' => $snapshot['refreshments'], 'customerOrders' => $snapshot['customerOrders']]
                 );
                 $report->setSentAt(new \DateTimeImmutable());
                 $report->setDeliveryStatus('sent');
