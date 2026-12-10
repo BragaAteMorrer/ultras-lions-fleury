@@ -28,6 +28,11 @@ cat > "$LWS_PHP_BIN" <<'PHP'
 #!/usr/bin/env bash
 if [[ "$*" == *doctrine:schema:validate* && -f "$LWS_DEPLOY_ROOT/fail-schema" ]]; then exit 1; fi
 if [[ "$*" == *doctrine:migrations:up-to-date* && -f "$LWS_DEPLOY_ROOT/pending" ]]; then exit 1; fi
+if [[ "$*" == *doctrine:migrations:list* && -f "$LWS_DEPLOY_ROOT/pending" ]]; then cat "$LWS_DEPLOY_ROOT/pending"; fi
+if [[ "$*" == *doctrine:migrations:execute* ]]; then
+    printf '%s\n' "$*" >> "$LWS_DEPLOY_ROOT/executed"
+    rm -f "$LWS_DEPLOY_ROOT/pending"
+fi
 exit 0
 PHP
 cat > "$LWS_CURL_BIN" <<'CURL'
@@ -80,10 +85,23 @@ cp -a "$LWS_DEPLOY_ROOT/releases/$sha" "$LWS_DEPLOY_ROOT/releases/$unexpected"
 printf '%s\n' "$unexpected" > "$LWS_DEPLOY_ROOT/releases/$unexpected/REVISION"
 printf '%s\n' "$unexpected" > "$LWS_DEPLOY_ROOT/staged-sha"
 rm "$LWS_DEPLOY_ROOT/fail-schema"
-touch "$LWS_DEPLOY_ROOT/pending"
+printf '%s\n' '| DoctrineMigrations\Version20990101000000 | not migrated |' > "$LWS_DEPLOY_ROOT/pending"
 if bash deployment/activate-release.sh apply "$unexpected" --confirm-restore-tested --allow-reviewed-buvette-migration; then echo 'Unexpected migration accepted' >&2; exit 1; fi
 test -f "$live/src/old.php"
 test ! -e "$live/src/new.php"
 test ! -e "$live/public/maintenance.on"
 test ! -e "$LWS_DEPLOY_ROOT/activation.lock"
 echo 'Activation, migration guard and code rollback fixture passed'
+
+test ! -e "$LWS_DEPLOY_ROOT/executed"
+# Actual LWS state: previous migration recorded, only corrective migration pending.
+fixed=dddddddddddddddddddddddddddddddddddddddd
+cp -a "$LWS_DEPLOY_ROOT/releases/$sha" "$LWS_DEPLOY_ROOT/releases/$fixed"
+printf '%s\n' "$fixed" > "$LWS_DEPLOY_ROOT/releases/$fixed/REVISION"
+printf '%s\n' "$fixed" > "$LWS_DEPLOY_ROOT/staged-sha"
+printf '%s\n' '| DoctrineMigrations\Version20261210233000 | not migrated |' > "$LWS_DEPLOY_ROOT/pending"
+bash deployment/activate-release.sh apply "$fixed" --confirm-restore-tested --allow-reviewed-buvette-migration
+grep -F 'DoctrineMigrations\Version20261210233000 --up' "$LWS_DEPLOY_ROOT/executed"
+test "$(cat "$LWS_DEPLOY_ROOT/active-sha")" = "$fixed"
+test ! -e "$live/public/maintenance.on"
+echo 'Corrective migration authorized and activated'
