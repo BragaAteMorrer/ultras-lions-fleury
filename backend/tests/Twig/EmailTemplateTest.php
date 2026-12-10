@@ -10,7 +10,7 @@ final class EmailTemplateTest extends KernelTestCase
     public function testCoreEmailTemplatesRenderWithoutTwigErrors(): void
     {
         self::bootKernel();
-        $twig = static::$kernel->getContainer()->get('twig');
+        $twig = static::getContainer()->get('twig');
 
         $user = new User();
         $user->setPrenom('Alex');
@@ -69,7 +69,7 @@ final class EmailTemplateTest extends KernelTestCase
     public function testOrderRecapTemplatesRenderWithoutTwigErrors(): void
     {
         self::bootKernel();
-        $twig = static::$kernel->getContainer()->get('twig');
+        $twig = static::getContainer()->get('twig');
 
         $user = new User();
         $user->setPrenom('Alex');

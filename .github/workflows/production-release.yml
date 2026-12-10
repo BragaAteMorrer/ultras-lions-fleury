@@ -58,7 +58,7 @@ jobs:
       - run: composer audit --no-dev
       - run: find src tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: php bin/console doctrine:schema:create --env=test --no-interaction
-      - run: vendor/bin/phpunit --colors=never
+      - run: vendor/bin/phpunit -c phpunit.dist.xml --colors=never
       - name: Validate migrations independently
         env:
           DATABASE_URL: mysql://root:root-test@127.0.0.1:3306/ultras_migrations?serverVersion=mariadb-10.11.0&charset=utf8mb4
