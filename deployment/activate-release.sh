@@ -146,9 +146,23 @@ copy_code "$candidate" "$app" deploy
 warm
 if ! console doctrine:migrations:up-to-date; then
     [[ "$migration" == 1 ]] || { echo 'Pending migrations: explicit review required.' >&2; exit 1; }
-    pending=$(console doctrine:migrations:list | grep 'not migrated' || true)
-    [[ "$(printf '%s\n' "$pending" | grep -c 'not migrated')" == 1 && "$pending" == *'DoctrineMigrations\Version20261019115000'* ]] || { echo 'Unexpected pending migrations; refusing DDL.' >&2; exit 1; }
-    console doctrine:migrations:execute 'DoctrineMigrations\Version20261019115000' --up
+    listing=$(console doctrine:migrations:list)
+    pending=()
+    while IFS= read -r line; do
+        [[ "$line" == *'not migrated'* ]] || continue
+        case "$line" in
+            *'DoctrineMigrations\Version20261019115000 '*) pending+=('DoctrineMigrations\Version20261019115000') ;;
+            *'DoctrineMigrations\Version20261210233000 '*) pending+=('DoctrineMigrations\Version20261210233000') ;;
+            *) echo 'Unexpected pending migration; refusing DDL.' >&2; exit 1 ;;
+        esac
+    done <<< "$listing"
+    case "${pending[*]}" in
+        'DoctrineMigrations\Version20261210233000'|'DoctrineMigrations\Version20261019115000 DoctrineMigrations\Version20261210233000'|'DoctrineMigrations\Version20261019115000') ;;
+        *) echo 'Unexpected pending migration set; refusing DDL.' >&2; exit 1 ;;
+    esac
+    for version in "${pending[@]}"; do
+        console doctrine:migrations:execute "$version" --up
+    done
     console doctrine:migrations:up-to-date
 fi
 console doctrine:schema:validate
