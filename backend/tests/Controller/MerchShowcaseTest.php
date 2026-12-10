@@ -34,9 +34,11 @@ final class MerchShowcaseTest extends WebTestCase
         self::assertSelectorTextContains('.merch-buy-card', 'Réservé aux membres');
         self::assertSelectorNotExists('form.merch-show-form');
         $client->request('POST', '/table-de-vente/panier/ajouter/'.$id, ['size' => 'TU', 'quantity' => 1]);
-        self::assertResponseRedirects('/login');
+        self::assertResponseRedirects();
+        self::assertSame('/login', parse_url((string) $client->getResponse()->headers->get('Location'), PHP_URL_PATH));
         $client->request('GET', '/table-de-vente/'.$id.'/acheter');
-        self::assertResponseRedirects('/login');
+        self::assertResponseRedirects();
+        self::assertSame('/login', parse_url((string) $client->getResponse()->headers->get('Location'), PHP_URL_PATH));
     }
 
     public function testPublicProductAndMemberAccessAndExpiredVisibility(): void
@@ -44,7 +46,7 @@ final class MerchShowcaseTest extends WebTestCase
         $client = static::createClient();
         $public = $this->item('public');
         $exclusive = $this->item('members');
-        $expired = $this->item('public', new \DateTimeImmutable('-1 day'));
+        $expired = $this->item('public', new \DateTime('-1 day'));
         $publicId = $public->getId();
         $exclusiveId = $exclusive->getId();
         $expiredId = $expired->getId();
@@ -63,5 +65,31 @@ final class MerchShowcaseTest extends WebTestCase
         self::assertSelectorExists('form.merch-show-form');
         $client->request('POST', '/table-de-vente/panier/ajouter/'.$exclusiveId, ['size' => 'TU', 'quantity' => 1]);
         self::assertResponseRedirects('/panier');
+    }
+    public function testStaleGuestBasketCannotPayForNewlyRestrictedItem(): void
+    {
+        $client = static::createClient();
+        $item = $this->item('public');
+        $id = $item->getId();
+        $client->request('POST', '/table-de-vente/panier/ajouter/'.$id, ['size' => 'TU', 'quantity' => 1]);
+        self::assertResponseRedirects('/panier');
+
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $stored = $em->find(Merch::class, $id);
+        $stored->setAudience('members');
+        $em->flush();
+
+        $guest = ['email' => 'guest@example.test', 'first_name' => 'Test', 'last_name' => 'Visitor'];
+        foreach (['/panier/checkout', '/panier/checkout-cash', '/table-de-vente/panier/checkout'] as $path) {
+            $client->request('POST', $path, $guest);
+            self::assertResponseRedirects('/panier');
+        }
+        $client->request('POST', '/table-de-vente/panier/checkout-widget', server: ['CONTENT_TYPE' => 'application/json'], content: json_encode($guest, JSON_THROW_ON_ERROR));
+        self::assertResponseStatusCodeSame(403);
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        self::assertSame(5, $em->find(Merch::class, $id)->getTotalStock());
+        $client->request('GET', '/panier');
+        self::assertResponseIsSuccessful();
+        self::assertStringNotContainsString($item->getTitle(), $client->getResponse()->getContent() ?: '');
     }
 }
