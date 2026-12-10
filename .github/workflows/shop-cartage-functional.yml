@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
+          php-version: '8.4'
           extensions: pdo_mysql, intl, mbstring, gd, dom, zip
           coverage: none
       - name: Install dependencies
