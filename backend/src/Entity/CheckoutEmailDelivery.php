@@ -7,7 +7,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity]
 #[ORM\Table(name: 'checkout_email_delivery')]
 #[ORM\UniqueConstraint(name: 'uniq_checkout_email_delivery_checkout', columns: ['checkout_id'])]
-final class CheckoutEmailDelivery
+class CheckoutEmailDelivery
 {
     #[ORM\Id, ORM\GeneratedValue, ORM\Column]
     private ?int $id = null;
