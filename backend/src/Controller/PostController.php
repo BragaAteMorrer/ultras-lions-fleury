@@ -15,6 +15,7 @@ class PostController extends AbstractController
     public function index(
         Request $request,
         PostRepository $postRepository,
+        \App\Service\InstagramFeed $instagramFeed,
     ): Response
     {
         $searchTerm = trim((string) $request->query->get('q', ''));
@@ -71,6 +72,7 @@ class PostController extends AbstractController
         $latestPost = $postRepository->findPublicPostsPage(1, 0)[0] ?? null;
         return $this->render('posts/list.html.twig', [
             'availableCategories' => $availableCategories,
+            'instagramItems' => !$hasFilters && $page === 1 ? $instagramFeed->publicItems() : [],
             'latestPost' => $latestPost,
             'page' => $page,
             'pageTotal' => $totalPosts,

@@ -131,6 +131,13 @@
     </div>
 </section>
 
+{% if instagramItems|default([]) is not empty %}
+<section class="section"><div class="container">
+    <h2 class="section-title">Sur Instagram</h2>
+    {% include 'components/instagram_feed.html.twig' %}
+</div></section>
+{% endif %}
+
 <section class="section home-collection" id="collection">
     <div class="container">
         <div class="section-heading-row">

@@ -1,0 +1,17 @@
+{% extends 'admin/layout.html.twig' %}
+{% block title %}Instagram — Administration{% endblock %}
+{% block admin_title %}Synchronisation Instagram{% endblock %}
+{% block body %}
+<section class="admin-panel">
+    <h2 class="h5">Connexion du compte officiel</h2>
+    <p>{{ configured ? 'Configuration présente. Les droits seront vérifiés lors de la synchronisation.' : 'Connexion Meta à configurer. Aucune requête externe n’est effectuée.' }}</p>
+    <p>Dernière synchronisation : {{ snapshot.syncedAt ? snapshot.syncedAt|date('d/m/Y H:i') : 'Jamais' }} · {{ publicCount }} publication(s) visible(s) sur le site.</p>
+    <p>Le jeton est conservé côté serveur. Les publications apparaissent uniquement si le flux public a été activé explicitement. Les médias ne sont pas téléchargés dans cette première version.</p>
+    <form method="post"><input type="hidden" name="_token" value="{{ csrf_token('instagram_sync') }}"><button class="btn btn-danger" type="submit" {% if not configured %}disabled{% endif %}>Synchroniser maintenant</button></form>
+</section>
+<section class="admin-panel">
+    <h2 class="h5">Aperçu des publications</h2>
+    {% include 'components/instagram_feed.html.twig' with {instagramItems: snapshot.items} only %}
+    {% if snapshot.items is empty %}<p>Aucune publication synchronisée.</p>{% endif %}
+</section>
+{% endblock %}
