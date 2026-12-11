@@ -17,6 +17,10 @@
                 {% endfor %}
 
                 {{ form_start(form) }}
+                    {{ form_errors(form) }}
+                    <h3 class="form-section-title">Ton code d'invitation</h3>
+                    {{ form_row(form.inviteCode) }}
+                    <p class="small text-light">Les coordonnées, tailles et photo sont facultatives. Tu pourras les compléter dans ton profil.</p>
 
                     <h3 class="form-section-title">{{ 'security_register.html.identite'|trans }}</h3>
                     <div class="row">

@@ -142,6 +142,8 @@ class ProfileType extends AbstractType
                 'label' => 'form.profile.profile_photo',
                 'mapped' => false,
                 'required' => false,
+                'constraints' => [new Assert\Image(maxSize: '5M', mimeTypes: ['image/jpeg', 'image/png', 'image/webp'], maxWidth: 4096, maxHeight: 4096)],
+                'attr' => ['accept' => 'image/jpeg,image/png,image/webp'],
             ]);
 
         /* =======================================================

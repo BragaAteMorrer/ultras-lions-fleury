@@ -270,26 +270,41 @@ class ProfileController extends AbstractController
         return $this->redirectToRoute('profile_show', ['id' => $user->getId()]);
     }
 
-    #[Route('/profil/tutelle/accepter/{token}', name: 'profile_managed_account_accept')]
+    #[Route('/profil/tutelle/accepter/{token}', name: 'profile_managed_account_accept', methods: ['GET', 'POST'])]
     public function acceptManagedAccount(
         string $token,
+        Request $request,
         UserAccountLinkRepository $accountLinkRepository,
         EntityManagerInterface $em
     ): Response {
         $link = $accountLinkRepository->findOneBy(['token' => $token]);
-        if (!$link instanceof UserAccountLink || $link->isExpired()) {
+        $current = $this->getUser();
+        if (!$link instanceof UserAccountLink || !$current instanceof User
+            || $link->getManagedUser()?->getId() !== $current->getId() || $link->isExpired()) {
             throw $this->createNotFoundException($this->translator->trans('profile.flash.link_not_found_or_expired'));
         }
-
-        $link->accept();
-        $em->flush();
-
-        $this->addFlash('success', $this->translator->trans('profile.flash.association_validated'));
-        $managedUser = $link->getManagedUser();
-
-        return $this->redirectToRoute('profile_show', [
-            'id' => $managedUser?->getId(),
-        ]);
+        if ($link->isAccepted()) {
+            return $this->redirectToRoute('profile_show', ['id' => $current->getId()]);
+        }
+        if ($request->isMethod('POST')) {
+            if (!$this->isCsrfTokenValid('managed_account_accept_'.$link->getId(), $request->request->getString('_token'))) {
+                throw $this->createAccessDeniedException('Formulaire invalide.');
+            }
+            $em->wrapInTransaction(function () use ($em, $link): void {
+                $em->lock($link, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
+                $em->refresh($link);
+                if ($link->isExpired()) {
+                    throw $this->createNotFoundException('Lien expiré.');
+                }
+                if (!$link->isAccepted()) { $link->accept(); }
+            });
+            $this->addFlash('success', $this->translator->trans('profile.flash.association_validated'));
+            return $this->redirectToRoute('profile_show', ['id' => $current->getId()], Response::HTTP_SEE_OTHER);
+        }
+        $response = $this->render('profile/accept_link.html.twig', ['link' => $link]);
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+        $response->headers->set('Cache-Control', 'no-store');
+        return $response;
     }
 
     #[Route('/profil/tutelle/{id<\d+>}/delier', name: 'profile_managed_account_unlink', methods: ['POST'])]
@@ -330,6 +345,10 @@ class ProfileController extends AbstractController
         }
 
         $form = $this->createForm(ProfileType::class, $user);
+        // A guardian may help with a profile, but cannot take over its login email.
+        if ($currentUser->getId() !== $user->getId() && !$this->isGranted('ROLE_ADMIN')) {
+            $form->add('email', \Symfony\Component\Form\Extension\Core\Type\EmailType::class, ['disabled' => true, 'label' => 'form.profile.email']);
+        }
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -346,7 +365,11 @@ class ProfileController extends AbstractController
                     $fs->mkdir($uploadsDir, 0775);
                 }
 
-                $newFilename = uniqid('pf_') . '.' . $photoFile->guessExtension();
+                $extension = match ($photoFile->getMimeType()) {
+                    'image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp',
+                    default => throw new \LogicException('Format de photo non autorisé.'),
+                };
+                $newFilename = bin2hex(random_bytes(16)).'.'.$extension;
                 $photoFile->move($uploadsDir, $newFilename);
 
                 $user->setPhotoProfil($newFilename);

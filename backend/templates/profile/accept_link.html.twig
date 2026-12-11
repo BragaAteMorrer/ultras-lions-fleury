@@ -1,0 +1,12 @@
+{% extends 'base.html.twig' %}
+{% block title %}Confirmation du compte associé{% endblock %}
+{% block body %}
+<section class="section"><div class="container"><div class="card card-form p-4">
+<h1 class="h3">Autoriser l'association de comptes</h1>
+<p>{{ link.guardian }} demande à gérer ton compte. Cette personne pourra accéder aux informations de ton profil et effectuer des commandes pour toi.</p>
+<p>Tu peux retirer cette autorisation depuis ton profil. N'accepte que si tu connais cette personne.</p>
+<form method="post"><input type="hidden" name="_token" value="{{ csrf_token('managed_account_accept_' ~ link.id) }}">
+<button class="btn btn-danger" type="submit">Accepter l'association</button>
+<a class="btn btn-outline-light" href="{{ path('profile_show', {id: app.user.id}) }}">Annuler</a></form>
+</div></div></section>
+{% endblock %}
