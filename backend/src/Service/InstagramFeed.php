@@ -121,10 +121,21 @@ final class InstagramFeed
         if (!$this->configured() || !is_file($path)) { return $empty; }
         try {
             $data = json_decode((string) file_get_contents($path), true, 16, JSON_THROW_ON_ERROR);
-            if (($data['account'] ?? null) !== $this->accountId) { return $empty; }
+            if (!is_array($data) || !is_string($data['account'] ?? null)) {
+                throw new \RuntimeException('Préférences invalides.');
+            }
+            if ($data['account'] !== $this->accountId) { return $empty; }
             foreach (['hidden', 'pinned'] as $key) {
-                $values = $data[$key] ?? [];
-                $empty[$key] = is_array($values) ? array_values(array_unique(array_filter($values, static fn ($value): bool => is_string($value) && preg_match('/^\d{1,32}$/D', $value) === 1))) : [];
+                $values = $data[$key] ?? null;
+                if (!is_array($values) || !array_is_list($values)) {
+                    throw new \RuntimeException('Préférences invalides.');
+                }
+                foreach ($values as $value) {
+                    if (!is_string($value) || preg_match('/^\d{1,32}$/D', $value) !== 1) {
+                        throw new \RuntimeException('Identifiant de modération invalide.');
+                    }
+                }
+                $empty[$key] = array_values(array_unique($values));
             }
             return $empty;
         } catch (\Throwable) {
