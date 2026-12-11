@@ -57,6 +57,7 @@ class AdminNavigationBuilder
             ]],
             ['label' => 'Communication et contenu', 'items' => [
                 $this->crud('Actualités', 'bi bi-newspaper', 'articles'),
+                $this->route('Instagram', 'bi bi-instagram', 'admin_instagram'),
                 $this->crud('Événements', 'bi bi-calendar-event', 'evenements'),
                 $this->crud('Galeries', 'bi bi-images', 'galeries'),
                 $this->crud('Médias', 'bi bi-collection-play', 'medias'),

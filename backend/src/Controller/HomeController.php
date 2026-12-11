@@ -15,7 +15,8 @@ class HomeController extends AbstractController
     #[Route('/', name: 'home')]
     public function index(
         EntityManagerInterface $em,
-        MerchRepository $merchRepository
+        MerchRepository $merchRepository,
+        \App\Service\InstagramFeed $instagramFeed
     ): Response {
 
         // 1. Dernieres actualites (posts + evenements + photos de match)
@@ -102,6 +103,7 @@ class HomeController extends AbstractController
 
         return $this->render('home/index.html.twig', [
             'latest_items' => $latestItems,
+            'instagramItems' => $instagramFeed->publicItems(),
             'tickets' => $tickets,
             'galleries' => $galleries,
             'merch' => $merch,

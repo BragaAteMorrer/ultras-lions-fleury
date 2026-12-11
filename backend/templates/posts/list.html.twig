@@ -25,6 +25,11 @@
     </div>
 </section>
 
+{% if instagramItems|default([]) is not empty %}
+<section class="section"><div class="container"><h2 class="section-title">Sur Instagram</h2>
+{% include 'components/instagram_feed.html.twig' %}</div></section>
+{% endif %}
+
 <section class="section news-section">
     <div class="content-shell-3xl news-section-shell">
         <div class="news-front-toolbar">
