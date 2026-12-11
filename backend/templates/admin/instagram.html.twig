@@ -11,7 +11,31 @@
 </section>
 <section class="admin-panel">
     <h2 class="h5">Aperçu des publications</h2>
-    {% include 'components/instagram_feed.html.twig' with {instagramItems: snapshot.items} only %}
+    {% if moderationError %}
+        <p class="alert alert-danger">Préférences de modération illisibles. Flux public suspendu.</p>
+    {% else %}
+        <div class="row g-3">
+            {% for item in snapshot.items %}
+                {% set hidden = item.id in moderation.hidden %}
+                {% set pinned = item.id in moderation.pinned %}
+                <div class="col-md-6 col-xl-4">
+                    <article class="card h-100"><div class="card-body">
+                        <p><span class="badge {{ hidden ? 'bg-secondary' : 'bg-success' }}">{{ hidden ? 'Masquée' : 'Autorisée' }}</span>
+                        {% if pinned %}<span class="badge bg-warning text-dark">Épinglée</span>{% endif %}</p>
+                        <time datetime="{{ item.timestamp }}">{{ item.timestamp|date('d/m/Y H:i') }}</time>
+                        <p class="mt-2">{{ item.caption|slice(0, 280) }}</p>
+                        <a href="{{ item.permalink }}" rel="noopener noreferrer">Publication originale</a>
+                        <form method="post" class="d-flex flex-wrap gap-2 mt-3">
+                            <input type="hidden" name="_token" value="{{ csrf_token('instagram_sync') }}">
+                            <input type="hidden" name="id" value="{{ item.id }}">
+                            <button class="btn btn-sm btn-outline-light" name="action" value="{{ hidden ? 'show' : 'hide' }}">{{ hidden ? 'Réafficher' : 'Masquer' }}</button>
+                            {% if not hidden %}<button class="btn btn-sm btn-outline-light" name="action" value="{{ pinned ? 'unpin' : 'pin' }}">{{ pinned ? 'Désépingler' : 'Épingler' }}</button>{% endif %}
+                        </form>
+                    </div></article>
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
     {% if snapshot.items is empty %}<p>Aucune publication synchronisée.</p>{% endif %}
 </section>
 {% endblock %}

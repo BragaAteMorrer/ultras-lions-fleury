@@ -31,7 +31,23 @@ final class InstagramFeed
             && preg_match('/^v\d{1,3}\.\d{1,2}$/D', $this->version ?? '') === 1;
     }
 
-    public function sync(): int
+    public function sync(bool $onlyWhenDue = false): int
+    {
+        if (!$this->configured()) {
+            throw new \RuntimeException('Connexion Instagram non configurée.');
+        }
+
+        return $this->withLock(function () use ($onlyWhenDue): int {
+            $snapshot = $this->snapshot();
+            if ($onlyWhenDue && $snapshot['syncedAt'] !== null && $snapshot['syncedAt'] > time() - 3600) {
+                return count($snapshot['items']);
+            }
+
+            return $this->fetchAndStore();
+        });
+    }
+
+    private function fetchAndStore(): int
     {
         if (!$this->configured()) {
             throw new \RuntimeException('Connexion Instagram non configurée.');
@@ -89,7 +105,79 @@ final class InstagramFeed
         if ($this->publicEnabled !== '1') { return []; }
         $snapshot = $this->snapshot();
         if (!$snapshot['syncedAt'] || $snapshot['syncedAt'] < time() - 172800) { return []; }
-        return array_slice($snapshot['items'], 0, 6);
+        try { $preferences = $this->moderation(); } catch (\RuntimeException) { return []; }
+        $items = array_values(array_filter($snapshot['items'], static fn (array $item): bool => !in_array($item['id'], $preferences['hidden'], true)));
+        // Stable ordering: pinned items first, then the original chronological order.
+        $pinned = array_values(array_filter($items, static fn (array $item): bool => in_array($item['id'], $preferences['pinned'], true)));
+        $ordinary = array_values(array_filter($items, static fn (array $item): bool => !in_array($item['id'], $preferences['pinned'], true)));
+        return array_slice(array_merge($pinned, $ordinary), 0, 6);
+    }
+
+    /** @return array{hidden: list<string>, pinned: list<string>} */
+    public function moderation(): array
+    {
+        $empty = ['hidden' => [], 'pinned' => []];
+        $path = dirname($this->path).'/moderation.json';
+        if (!$this->configured() || !is_file($path)) { return $empty; }
+        try {
+            $data = json_decode((string) file_get_contents($path), true, 16, JSON_THROW_ON_ERROR);
+            if (($data['account'] ?? null) !== $this->accountId) { return $empty; }
+            foreach (['hidden', 'pinned'] as $key) {
+                $values = $data[$key] ?? [];
+                $empty[$key] = is_array($values) ? array_values(array_unique(array_filter($values, static fn ($value): bool => is_string($value) && preg_match('/^\d{1,32}$/D', $value) === 1))) : [];
+            }
+            return $empty;
+        } catch (\Throwable) {
+            // A corrupted moderation file must not cause previously hidden content to reappear.
+            throw new \RuntimeException('Préférences de modération illisibles.');
+        }
+    }
+
+    public function moderate(string $id, string $action): void
+    {
+        if (!$this->configured() || !in_array($action, ['hide', 'show', 'pin', 'unpin'], true)) {
+            throw new \InvalidArgumentException('Action invalide.');
+        }
+        $this->withLock(function () use ($id, $action): void {
+            if (!in_array($id, array_column($this->snapshot()['items'], 'id'), true)) {
+                throw new \InvalidArgumentException('Publication introuvable.');
+            }
+            $preferences = $this->moderation();
+            if ($action === 'hide') {
+                $preferences['hidden'][] = $id;
+                $preferences['pinned'] = array_values(array_diff($preferences['pinned'], [$id]));
+            } elseif ($action === 'show') {
+                $preferences['hidden'] = array_values(array_diff($preferences['hidden'], [$id]));
+            } elseif ($action === 'pin') {
+                if (in_array($id, $preferences['hidden'], true)) { throw new \InvalidArgumentException('Publication masquée.'); }
+                $preferences['pinned'][] = $id;
+            } else {
+                $preferences['pinned'] = array_values(array_diff($preferences['pinned'], [$id]));
+            }
+            foreach (['hidden', 'pinned'] as $key) {
+                $preferences[$key] = array_values(array_unique($preferences[$key]));
+            }
+            $fs = new Filesystem();
+            $path = dirname($this->path).'/moderation.json';
+            $fs->dumpFile($path, json_encode(['account' => $this->accountId] + $preferences, JSON_THROW_ON_ERROR));
+            $fs->chmod($path, 0600);
+        });
+    }
+
+    private function withLock(callable $operation): mixed
+    {
+        $fs = new Filesystem();
+        $fs->mkdir(dirname($this->path), 0700);
+        $lock = fopen(dirname($this->path).'/sync.lock', 'c');
+        if ($lock === false) { throw new \RuntimeException('Verrou indisponible.'); }
+        try {
+            if (!flock($lock, LOCK_EX | LOCK_NB)) {
+                throw new \RuntimeException('Une opération Instagram est déjà en cours.');
+            }
+            return $operation();
+        } finally {
+            fclose($lock);
+        }
     }
 
     private function normalize(array $rows): array
