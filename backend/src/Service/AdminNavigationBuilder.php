@@ -43,6 +43,7 @@ class AdminNavigationBuilder
                 $this->crud('Rapports et envois', 'bi bi-envelope-check', 'buvette-rapports'),
             ]],
             ['label' => 'Finances', 'items' => [
+                $this->route('Registre de rapprochement', 'bi bi-journal-check', 'admin_finance_register'),
                 $this->route('Paiements à régulariser', 'bi bi-exclamation-triangle', 'admin_payment_reviews'),
                 $this->crud('Paiements SumUp', 'bi bi-credit-card', 'paiements'),
                 $this->crud('Dons', 'bi bi-heart', 'dons'),
