@@ -101,10 +101,10 @@ class ProfileType extends AbstractType
                 'required' => false,
                 'constraints' => [
                     new Assert\Length(max: 255),
-                    new Assert\Regex([
-                        'pattern' => '/^[0-9A-Za-zÀ-ÿ\'\-,. ]{3,255}$/u',
-                        'message' => 'form.profile.validation.address_invalid',
-                    ]),
+                    new Assert\Regex(
+                        pattern: '/^[0-9A-Za-zÀ-ÿ\'\-,. ]{3,255}$/u',
+                        message: 'form.profile.validation.address_invalid',
+                    ),
                 ],
                 'attr' => ['placeholder' => $this->translator->trans('form.profile.placeholder.address')]
             ])
@@ -114,10 +114,10 @@ class ProfileType extends AbstractType
                 'required' => false,
                 'constraints' => [
                     new Assert\Length(max: 100),
-                    new Assert\Regex([
-                        'pattern' => '/^[A-Za-zÀ-ÿ\'\- ]{2,100}$/u',
-                        'message' => 'form.profile.validation.city_invalid',
-                    ]),
+                    new Assert\Regex(
+                        pattern: '/^[A-Za-zÀ-ÿ\'\- ]{2,100}$/u',
+                        message: 'form.profile.validation.city_invalid',
+                    ),
                 ],
                 'attr' => ['placeholder' => $this->translator->trans('form.profile.placeholder.city')]
             ])
@@ -126,10 +126,10 @@ class ProfileType extends AbstractType
                 'label' => 'form.profile.postal_code',
                 'required' => false,
                 'constraints' => [
-                    new Assert\Regex([
-                        'pattern' => '/^[A-Za-z0-9\- ]{3,12}$/',
-                        'message' => 'form.profile.validation.postal_code_invalid',
-                    ])
+                    new Assert\Regex(
+                        pattern: '/^[A-Za-z0-9\- ]{3,12}$/',
+                        message: 'form.profile.validation.postal_code_invalid',
+                    )
                 ],
                 'attr' => ['placeholder' => $this->translator->trans('form.profile.placeholder.postal_code')]
             ]);
@@ -142,6 +142,8 @@ class ProfileType extends AbstractType
                 'label' => 'form.profile.profile_photo',
                 'mapped' => false,
                 'required' => false,
+                'constraints' => [new Assert\Image(maxSize: '5M', mimeTypes: ['image/jpeg', 'image/png', 'image/webp'], maxWidth: 4096, maxHeight: 4096)],
+                'attr' => ['accept' => 'image/jpeg,image/png,image/webp'],
             ]);
 
         /* =======================================================

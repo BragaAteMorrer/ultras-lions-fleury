@@ -15,7 +15,11 @@ class InvitationController extends AbstractController
     public function invitation(Request $request, EntityManagerInterface $em): Response
     {
         if ($request->isMethod('POST')) {
-            $codeValue = $request->request->get('inviteCode');
+            if (!$this->isCsrfTokenValid('member_invitation', $request->request->getString('_token'))) {
+                $this->addFlash('danger', 'Formulaire expiré. Réessaie.');
+                return $this->redirectToRoute('invitation_check');
+            }
+            $codeValue = trim($request->request->getString('inviteCode'));
 
             $invite = $em->getRepository(InviteCode::class)->findOneBy(['code' => $codeValue]);
 
@@ -27,9 +31,8 @@ class InvitationController extends AbstractController
                 $this->addFlash('error', '❌ Ce code est expiré');
             } else {
                 // ✔ Code valide → On redirige vers l'inscription
-                return $this->redirectToRoute('app_register_with_code', [
-                    'code' => $invite->getCode()
-                ]);
+                $request->getSession()->set('member_invitation_code', $invite->getCode());
+                return $this->redirectToRoute('app_register', [], Response::HTTP_SEE_OTHER);
             }
         }
 
