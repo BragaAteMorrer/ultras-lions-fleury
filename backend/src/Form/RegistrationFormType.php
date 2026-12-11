@@ -45,7 +45,7 @@ class RegistrationFormType extends AbstractType
                 'mapped' => false,
                 'label' => 'form.registration.invite_code',
                 'constraints' => [
-                    new Assert\NotBlank(['message' => 'form.registration.validation.invite_code_required']),
+                    new Assert\NotBlank(message: 'form.registration.validation.invite_code_required'),
                 ],
             ])
 
@@ -63,7 +63,7 @@ class RegistrationFormType extends AbstractType
             ->add('email', EmailType::class, [
                 'label' => 'form.registration.email',
                 'constraints' => [
-                    new Assert\NotBlank(['message' => 'form.registration.validation.email_required']),
+                    new Assert\NotBlank(message: 'form.registration.validation.email_required'),
                     new Assert\Email(),
                 ],
             ])
@@ -72,31 +72,31 @@ class RegistrationFormType extends AbstractType
                 'label' => 'form.registration.password',
                 'mapped' => false,
                 'constraints' => [
-                    new Assert\NotBlank(['message' => 'form.registration.validation.password_required']),
-                    new Assert\Length(['min' => 8, 'minMessage' => 'form.registration.validation.password_min_length']),
-                    new Assert\Regex([
-                        'pattern' => '/[A-Z]/',
-                        'message' => 'form.registration.validation.password_uppercase',
-                    ]),
-                    new Assert\Regex([
-                        'pattern' => '/[a-z]/',
-                        'message' => 'form.registration.validation.password_lowercase',
-                    ]),
-                    new Assert\Regex([
-                        'pattern' => '/[0-9]/',
-                        'message' => 'form.registration.validation.password_number',
-                    ]),
-                    new Assert\Regex([
-                        'pattern' => '/[\W]/',
-                        'message' => 'form.registration.validation.password_special',
-                    ]),
+                    new Assert\NotBlank(message: 'form.registration.validation.password_required'),
+                    new Assert\Length(min: 8, minMessage: 'form.registration.validation.password_min_length'),
+                    new Assert\Regex(
+                        pattern: '/[A-Z]/',
+                        message: 'form.registration.validation.password_uppercase',
+                    ),
+                    new Assert\Regex(
+                        pattern: '/[a-z]/',
+                        message: 'form.registration.validation.password_lowercase',
+                    ),
+                    new Assert\Regex(
+                        pattern: '/[0-9]/',
+                        message: 'form.registration.validation.password_number',
+                    ),
+                    new Assert\Regex(
+                        pattern: '/[\W]/',
+                        message: 'form.registration.validation.password_special',
+                    ),
                 ],
             ])
             ->add('confirmPassword', PasswordType::class, [
                 'label' => 'form.registration.confirm_password',
                 'mapped' => false,
                 'constraints' => [
-                    new Assert\NotBlank(['message' => 'form.registration.validation.confirm_password_required']),
+                    new Assert\NotBlank(message: 'form.registration.validation.confirm_password_required'),
                 ],
             ])
 
@@ -142,10 +142,10 @@ class RegistrationFormType extends AbstractType
                 'label' => 'form.registration.postal_code',
                 'required' => false,
                 'constraints' => [
-                    new Assert\Regex([
-                        'pattern' => '/^[A-Za-z0-9\- ]{3,12}$/',
-                        'message' => 'form.registration.validation.postal_code_invalid',
-                    ]),
+                    new Assert\Regex(
+                        pattern: '/^[A-Za-z0-9\- ]{3,12}$/',
+                        message: 'form.registration.validation.postal_code_invalid',
+                    ),
                 ],
             ])
 
